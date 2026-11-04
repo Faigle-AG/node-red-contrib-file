@@ -1,119 +1,52 @@
 [
     {
-        "id": "a2000",
-        "type": "tab",
-        "label": "file-read 02 \u00b7 Dynamic actions",
-        "disabled": true,
-        "info": "**Choose the action per message**\n\nWith **Load from msg.file**, each message names its own action and path in `msg.file`. These three buttons read and check a file, read its stats, and check a path that does not exist.\n\n**Prerequisites:** the `@faigle/node-red-contrib-file` package.\n\n**Setup:** before you start Node-RED, set these environment variables to **absolute** paths in a\ndisposable folder. A literal `~` or `${...}` is not expanded:\n- `NODE_RED_EXAMPLE_FILE`: an existing, disposable text file to read or copy\n- `NODE_RED_EXAMPLE_MISSING`: a path that does not exist, for the missing-file check\n\nConfigure **all** listed variables before you enable the tab. Each node checks its own paths when the flow reaches it: if one is\nunset, that node reports its path as missing and stops, but earlier steps of the same click may already have created or changed\nfiles. Nothing is rolled back.\n\n**Activation:** this tab is disabled. Enable it, deploy, then click any of the three buttons.\n\n**Effects:** Read-only. Deploying does nothing until you click.\n\n**Expected result:** `msg.file` with `data` and `exists: true`; then `stats`; then `exists: false` for the missing path.\n\n**Cleanup:** none needed (nothing is written).\n\n**Not verified:** Windows paths, and behaviour in the editor."
-    },
-    {
-        "id": "a2006",
+        "id": "faed969183476ddc",
         "type": "comment",
-        "z": "a2000",
-        "name": "Dynamic actions (see the tab's description)",
-        "info": "**Choose the action per message**\n\nWith **Load from msg.file**, each message names its own action and path in `msg.file`. These three buttons read and check a file, read its stats, and check a path that does not exist.\n\n**Prerequisites:** the `@faigle/node-red-contrib-file` package.\n\n**Setup:** before you start Node-RED, set these environment variables to **absolute** paths in a\ndisposable folder. A literal `~` or `${...}` is not expanded:\n- `NODE_RED_EXAMPLE_FILE`: an existing, disposable text file to read or copy\n- `NODE_RED_EXAMPLE_MISSING`: a path that does not exist, for the missing-file check\n\nConfigure **all** listed variables before you enable the tab. Each node checks its own paths when the flow reaches it: if one is\nunset, that node reports its path as missing and stops, but earlier steps of the same click may already have created or changed\nfiles. Nothing is rolled back.\n\n**Activation:** this tab is disabled. Enable it, deploy, then click any of the three buttons.\n\n**Effects:** Read-only. Deploying does nothing until you click.\n\n**Expected result:** `msg.file` with `data` and `exists: true`; then `stats`; then `exists: false` for the missing path.\n\n**Cleanup:** none needed (nothing is written).\n\n**Not verified:** Windows paths, and behaviour in the editor.",
+        "name": "02 Dynamic actions",
+        "info": "Creates its own sample, then reads it. Static mode uses the selected typed fields; dynamic mode reads msg.file. The file data is a Buffer.\n\nDeploy, then click the numbered Inject buttons in order. Results appear in Debug. Nothing is written until you click. Paths are relative to Node-RED's working directory; no repository checkout or environment variables are needed. Only use the example folder for disposable data. Writes replace their sample files. Cleanup: remove ./node-red-examples/file/read-2 when finished.",
         "x": 220,
         "y": 40,
         "wires": []
     },
     {
-        "id": "a2001",
+        "id": "5f7ba1e653ba10ff",
         "type": "inject",
-        "name": "Read + exists",
-        "props": [
-            {
-                "p": "file",
-                "v": "{\"action\": [\"read\",\"exists\"], \"path\": $env(\"NODE_RED_EXAMPLE_FILE\")}",
-                "vt": "jsonata"
-            }
-        ],
+        "name": "1. Create sample",
+        "props": [],
         "repeat": "",
         "crontab": "",
         "once": false,
-        "onceDelay": 5,
-        "topic": "",
-        "x": 180,
-        "y": 80,
-        "wires": [
-            [
-                "a2004"
-            ]
-        ],
-        "z": "a2000"
-    },
-    {
-        "id": "a2002",
-        "type": "inject",
-        "name": "Get stat",
-        "props": [
-            {
-                "p": "file",
-                "v": "{\"action\": \"stat\", \"path\": $env(\"NODE_RED_EXAMPLE_FILE\")}",
-                "vt": "jsonata"
-            }
-        ],
-        "repeat": "",
-        "crontab": "",
-        "once": false,
-        "onceDelay": 5,
+        "onceDelay": 0.1,
         "topic": "",
         "x": 160,
-        "y": 140,
+        "y": 120,
         "wires": [
             [
-                "a2004"
+                "f56076b785df57a1"
             ]
-        ],
-        "z": "a2000"
+        ]
     },
     {
-        "id": "a2003",
-        "type": "inject",
-        "name": "Check missing file",
-        "props": [
-            {
-                "p": "file",
-                "v": "{\"action\": \"exists\", \"path\": $env(\"NODE_RED_EXAMPLE_MISSING\")}",
-                "vt": "jsonata"
-            }
-        ],
-        "repeat": "",
-        "crontab": "",
-        "once": false,
-        "onceDelay": 5,
-        "topic": "",
-        "x": 190,
-        "y": 200,
-        "wires": [
-            [
-                "a2004"
-            ]
-        ],
-        "z": "a2000"
-    },
-    {
-        "id": "a2004",
-        "type": "file-read",
-        "name": "Dynamic file operation",
-        "target": "file",
-        "targetType": "msg",
-        "dynamic": true,
-        "actionRead": false,
-        "actionExists": false,
-        "actionStat": false,
-        "source": "",
-        "sourceType": "str",
+        "id": "f56076b785df57a1",
+        "type": "file-write",
+        "name": "Create sample file",
+        "dynamic": false,
+        "action": "write",
+        "target": "./node-red-examples/file/read-2/sample.txt",
+        "targetType": "str",
+        "data": "Hello from Node-RED!\n",
+        "dataType": "str",
+        "createDir": true,
         "x": 440,
-        "y": 140,
+        "y": 120,
         "wires": [
             [
-                "a2005"
+                "fda454a3bb3fff0a"
             ]
-        ],
-        "z": "a2000"
+        ]
     },
     {
-        "id": "a2005",
+        "id": "fda454a3bb3fff0a",
         "type": "debug",
         "name": "msg.file",
         "active": true,
@@ -122,11 +55,114 @@
         "tostatus": false,
         "complete": "file",
         "targetType": "msg",
-        "statusVal": "",
-        "statusType": "auto",
-        "x": 650,
-        "y": 140,
-        "wires": [],
-        "z": "a2000"
+        "x": 1000,
+        "y": 120,
+        "wires": []
+    },
+    {
+        "id": "2f1842b5afce4650",
+        "type": "file-read",
+        "name": "Actions from msg.file",
+        "dynamic": true,
+        "source": "",
+        "sourceType": "str",
+        "target": "file",
+        "targetType": "msg",
+        "actionRead": true,
+        "actionExists": true,
+        "actionStat": true,
+        "x": 740,
+        "y": 220,
+        "wires": [
+            [
+                "82c0f83b6323b812"
+            ]
+        ]
+    },
+    {
+        "id": "82c0f83b6323b812",
+        "type": "debug",
+        "name": "msg.file",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "file",
+        "targetType": "msg",
+        "x": 1000,
+        "y": 220,
+        "wires": []
+    },
+    {
+        "id": "29df4fd8e378a769",
+        "type": "inject",
+        "name": "2. Read + exists",
+        "props": [
+            {
+                "p": "file",
+                "v": "{\"action\":[\"read\",\"exists\"],\"path\":\"./node-red-examples/file/read-2/sample.txt\"}",
+                "vt": "json"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "x": 160,
+        "y": 220,
+        "wires": [
+            [
+                "2f1842b5afce4650"
+            ]
+        ]
+    },
+    {
+        "id": "7ee5d036d137bec4",
+        "type": "inject",
+        "name": "3. Get stat",
+        "props": [
+            {
+                "p": "file",
+                "v": "{\"action\":\"stat\",\"path\":\"./node-red-examples/file/read-2/sample.txt\"}",
+                "vt": "json"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "x": 160,
+        "y": 300,
+        "wires": [
+            [
+                "2f1842b5afce4650"
+            ]
+        ]
+    },
+    {
+        "id": "af4c5ecfb3dd4baf",
+        "type": "inject",
+        "name": "4. Check missing file",
+        "props": [
+            {
+                "p": "file",
+                "v": "{\"action\":\"exists\",\"path\":\"./node-red-examples/file/read-2/missing.txt\"}",
+                "vt": "json"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "x": 160,
+        "y": 380,
+        "wires": [
+            [
+                "2f1842b5afce4650"
+            ]
+        ]
     }
 ]

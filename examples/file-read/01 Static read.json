@@ -1,63 +1,72 @@
 [
     {
-        "id": "a1000",
-        "type": "tab",
-        "label": "file-read 01 \u00b7 Static read",
-        "disabled": true,
-        "info": "**Read one file you choose**\n\nReads a file, checks that it exists and reads its stats, all in one input. The result is `msg.file`: `data` (a Buffer), `exists`, `stats`, and `path`, `dir`, `name`, `base` and `ext`.\n\n**Prerequisites:** the `@faigle/node-red-contrib-file` package.\n\n**Setup:** before you start Node-RED, set these environment variables to **absolute** paths in a\ndisposable folder. A literal `~` or `${...}` is not expanded:\n- `NODE_RED_EXAMPLE_FILE`: an existing, disposable text file to read or copy\n\nConfigure **all** listed variables before you enable the tab. Each node checks its own paths when the flow reaches it: if one is\nunset, that node reports its path as missing and stops, but earlier steps of the same click may already have created or changed\nfiles. Nothing is rolled back.\n\n**Activation:** this tab is disabled. Enable it, deploy, then click **Read the example file**.\n\n**Effects:** Read-only. Deploying does nothing until you click.\n\n**Expected result:** the Debug sidebar shows `msg.file` with `data`, `exists: true` and `stats`.\n\n**Cleanup:** delete your test file when you are done.\n\n**Not verified:** Windows paths, and behaviour in the editor."
-    },
-    {
-        "id": "a1004",
+        "id": "75c2831485fb5be2",
         "type": "comment",
-        "z": "a1000",
-        "name": "Static read (see the tab's description)",
-        "info": "**Read one file you choose**\n\nReads a file, checks that it exists and reads its stats, all in one input. The result is `msg.file`: `data` (a Buffer), `exists`, `stats`, and `path`, `dir`, `name`, `base` and `ext`.\n\n**Prerequisites:** the `@faigle/node-red-contrib-file` package.\n\n**Setup:** before you start Node-RED, set these environment variables to **absolute** paths in a\ndisposable folder. A literal `~` or `${...}` is not expanded:\n- `NODE_RED_EXAMPLE_FILE`: an existing, disposable text file to read or copy\n\nConfigure **all** listed variables before you enable the tab. Each node checks its own paths when the flow reaches it: if one is\nunset, that node reports its path as missing and stops, but earlier steps of the same click may already have created or changed\nfiles. Nothing is rolled back.\n\n**Activation:** this tab is disabled. Enable it, deploy, then click **Read the example file**.\n\n**Effects:** Read-only. Deploying does nothing until you click.\n\n**Expected result:** the Debug sidebar shows `msg.file` with `data`, `exists: true` and `stats`.\n\n**Cleanup:** delete your test file when you are done.\n\n**Not verified:** Windows paths, and behaviour in the editor.",
+        "name": "01 Static read",
+        "info": "Creates its own sample, then reads it. Static mode uses the selected typed fields; dynamic mode reads msg.file. The file data is a Buffer.\n\nDeploy, then click the numbered Inject buttons in order. Results appear in Debug. Nothing is written until you click. Paths are relative to Node-RED's working directory; no repository checkout or environment variables are needed. Only use the example folder for disposable data. Writes replace their sample files. Cleanup: remove ./node-red-examples/file/read-1 when finished.",
         "x": 220,
         "y": 40,
         "wires": []
     },
     {
-        "id": "a1001",
+        "id": "541ba6e3209a74d4",
         "type": "inject",
-        "name": "Read the example file",
+        "name": "1. Create and read sample",
         "props": [],
         "repeat": "",
         "crontab": "",
         "once": false,
-        "onceDelay": 5,
+        "onceDelay": 0.1,
         "topic": "",
-        "x": 200,
+        "x": 160,
         "y": 120,
         "wires": [
             [
-                "a1002"
+                "aae0f19c0ca463e0"
             ]
-        ],
-        "z": "a1000"
+        ]
     },
     {
-        "id": "a1002",
+        "id": "aae0f19c0ca463e0",
+        "type": "file-write",
+        "name": "Create sample file",
+        "dynamic": false,
+        "action": "write",
+        "target": "./node-red-examples/file/read-1/sample.txt",
+        "targetType": "str",
+        "data": "Hello from Node-RED!\n",
+        "dataType": "str",
+        "createDir": true,
+        "x": 440,
+        "y": 120,
+        "wires": [
+            [
+                "2faa0c82f052fbe1"
+            ]
+        ]
+    },
+    {
+        "id": "2faa0c82f052fbe1",
         "type": "file-read",
-        "name": "Read NODE_RED_EXAMPLE_FILE",
+        "name": "Read sample file",
+        "dynamic": false,
+        "source": "./node-red-examples/file/read-1/sample.txt",
+        "sourceType": "str",
         "target": "file",
         "targetType": "msg",
-        "dynamic": false,
         "actionRead": true,
         "actionExists": true,
         "actionStat": true,
-        "source": "NODE_RED_EXAMPLE_FILE",
-        "sourceType": "env",
-        "x": 400,
+        "x": 740,
         "y": 120,
         "wires": [
             [
-                "a1003"
+                "fca891feeb634cc4"
             ]
-        ],
-        "z": "a1000"
+        ]
     },
     {
-        "id": "a1003",
+        "id": "fca891feeb634cc4",
         "type": "debug",
         "name": "msg.file",
         "active": true,
@@ -66,11 +75,8 @@
         "tostatus": false,
         "complete": "file",
         "targetType": "msg",
-        "statusVal": "",
-        "statusType": "auto",
-        "x": 590,
+        "x": 1000,
         "y": 120,
-        "wires": [],
-        "z": "a1000"
+        "wires": []
     }
 ]

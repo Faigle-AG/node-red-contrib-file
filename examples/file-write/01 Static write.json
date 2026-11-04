@@ -1,68 +1,78 @@
 [
     {
-        "id": "w1000",
-        "type": "tab",
-        "label": "file-write 01 \u00b7 Static write",
-        "disabled": true,
-        "info": "**Write a text file**\n\nWrites `msg.payload` (\"Hello from Node-RED!\") to the output path, creating missing parent folders.\n\n**Prerequisites:** the `@faigle/node-red-contrib-file` package.\n\n**Setup:** before you start Node-RED, set these environment variables to **absolute** paths in a\ndisposable folder. A literal `~` or `${...}` is not expanded:\n- `NODE_RED_EXAMPLE_OUTPUT`: a disposable file path to create or overwrite\n\nConfigure **all** listed variables before you enable the tab. Each node checks its own paths when the flow reaches it: if one is\nunset, that node reports its path as missing and stops, but earlier steps of the same click may already have created or changed\nfiles. Nothing is rolled back.\n\n**Activation:** this tab is disabled. Enable it, deploy, then click **Write hello.txt** (the original name; it now writes your output path).\n\n**Effects:** Creates or overwrites the output file. Deploying does nothing until you click.\n\n**Expected result:** the file contains `Hello from Node-RED!`, and `msg.file` describes it.\n\n**Cleanup:** delete the output file.\n\n**Not verified:** Windows paths, and behaviour in the editor."
-    },
-    {
-        "id": "w1004",
+        "id": "01c9f3bf4f46dfdf",
         "type": "comment",
-        "z": "w1000",
-        "name": "Static write (see the tab's description)",
-        "info": "**Write a text file**\n\nWrites `msg.payload` (\"Hello from Node-RED!\") to the output path, creating missing parent folders.\n\n**Prerequisites:** the `@faigle/node-red-contrib-file` package.\n\n**Setup:** before you start Node-RED, set these environment variables to **absolute** paths in a\ndisposable folder. A literal `~` or `${...}` is not expanded:\n- `NODE_RED_EXAMPLE_OUTPUT`: a disposable file path to create or overwrite\n\nConfigure **all** listed variables before you enable the tab. Each node checks its own paths when the flow reaches it: if one is\nunset, that node reports its path as missing and stops, but earlier steps of the same click may already have created or changed\nfiles. Nothing is rolled back.\n\n**Activation:** this tab is disabled. Enable it, deploy, then click **Write hello.txt** (the original name; it now writes your output path).\n\n**Effects:** Creates or overwrites the output file. Deploying does nothing until you click.\n\n**Expected result:** the file contains `Hello from Node-RED!`, and `msg.file` describes it.\n\n**Cleanup:** delete the output file.\n\n**Not verified:** Windows paths, and behaviour in the editor.",
+        "name": "01 Static write",
+        "info": "Writes data, then reads it back. Expand msg.file.data in Debug to see the text. Appending adds a line on each click. In dynamic mode createDir belongs in msg.file, not in the hidden static options.\n\nDeploy, then click the numbered Inject buttons in order. Results appear in Debug. Nothing is written until you click. Paths are relative to Node-RED's working directory; no repository checkout or environment variables are needed. Only use the example folder for disposable data. Writes replace their sample files. Cleanup: remove ./node-red-examples/file/write-1 when finished.",
         "x": 220,
         "y": 40,
         "wires": []
     },
     {
-        "id": "w1001",
+        "id": "08eae28966f3fcc5",
         "type": "inject",
-        "name": "Write hello.txt",
+        "name": "1. Write sample",
         "props": [
             {
                 "p": "payload",
-                "v": "Hello from Node-RED!",
+                "v": "Hello from Node-RED!\n",
                 "vt": "str"
             }
         ],
         "repeat": "",
         "crontab": "",
         "once": false,
-        "onceDelay": 5,
+        "onceDelay": 0.1,
         "topic": "",
-        "x": 180,
+        "x": 160,
         "y": 120,
         "wires": [
             [
-                "w1002"
+                "0593abcaba657295"
             ]
-        ],
-        "z": "w1000"
+        ]
     },
     {
-        "id": "w1002",
+        "id": "0593abcaba657295",
         "type": "file-write",
-        "name": "Write hello.txt",
+        "name": "Write sample",
         "dynamic": false,
         "action": "write",
-        "target": "NODE_RED_EXAMPLE_OUTPUT",
-        "targetType": "env",
+        "target": "./node-red-examples/file/write-1/sample.txt",
+        "targetType": "str",
         "data": "payload",
         "dataType": "msg",
         "createDir": true,
-        "x": 400,
+        "x": 440,
         "y": 120,
         "wires": [
             [
-                "w1003"
+                "52690e61647c4173"
             ]
-        ],
-        "z": "w1000"
+        ]
     },
     {
-        "id": "w1003",
+        "id": "52690e61647c4173",
+        "type": "file-read",
+        "name": "Read sample file",
+        "dynamic": false,
+        "source": "./node-red-examples/file/write-1/sample.txt",
+        "sourceType": "str",
+        "target": "file",
+        "targetType": "msg",
+        "actionRead": true,
+        "actionExists": true,
+        "actionStat": true,
+        "x": 740,
+        "y": 120,
+        "wires": [
+            [
+                "9b0879ed076e8f20"
+            ]
+        ]
+    },
+    {
+        "id": "9b0879ed076e8f20",
         "type": "debug",
         "name": "msg.file",
         "active": true,
@@ -71,11 +81,8 @@
         "tostatus": false,
         "complete": "file",
         "targetType": "msg",
-        "statusVal": "",
-        "statusType": "auto",
-        "x": 600,
+        "x": 1000,
         "y": 120,
-        "wires": [],
-        "z": "w1000"
+        "wires": []
     }
 ]

@@ -1,70 +1,79 @@
 [
     {
-        "id": "w2000",
-        "type": "tab",
-        "label": "file-write 02 \u00b7 Append",
-        "disabled": true,
-        "info": "**Append a log line**\n\nEach click appends one line with the current time to the log path.\n\n**Prerequisites:** the `@faigle/node-red-contrib-file` package.\n\n**Setup:** before you start Node-RED, set these environment variables to **absolute** paths in a\ndisposable folder. A literal `~` or `${...}` is not expanded:\n- `NODE_RED_EXAMPLE_LOG`: a disposable file path to append lines to\n\nConfigure **all** listed variables before you enable the tab. Each node checks its own paths when the flow reaches it: if one is\nunset, that node reports its path as missing and stops, but earlier steps of the same click may already have created or changed\nfiles. Nothing is rolled back.\n\n**Activation:** this tab is disabled. Enable it, deploy, then click **Append log line**.\n\n**Effects:** Creates the log file if needed, then appends one line per click. Deploying does nothing until you click.\n\n**Expected result:** one more line per click, and `msg.file` describing the log.\n\n**Cleanup:** delete the log file.\n\n**Not verified:** Windows paths, and behaviour in the editor."
-    },
-    {
-        "id": "w2004",
+        "id": "54344fad337eeb06",
         "type": "comment",
-        "z": "w2000",
-        "name": "Append (see the tab's description)",
-        "info": "**Append a log line**\n\nEach click appends one line with the current time to the log path.\n\n**Prerequisites:** the `@faigle/node-red-contrib-file` package.\n\n**Setup:** before you start Node-RED, set these environment variables to **absolute** paths in a\ndisposable folder. A literal `~` or `${...}` is not expanded:\n- `NODE_RED_EXAMPLE_LOG`: a disposable file path to append lines to\n\nConfigure **all** listed variables before you enable the tab. Each node checks its own paths when the flow reaches it: if one is\nunset, that node reports its path as missing and stops, but earlier steps of the same click may already have created or changed\nfiles. Nothing is rolled back.\n\n**Activation:** this tab is disabled. Enable it, deploy, then click **Append log line**.\n\n**Effects:** Creates the log file if needed, then appends one line per click. Deploying does nothing until you click.\n\n**Expected result:** one more line per click, and `msg.file` describing the log.\n\n**Cleanup:** delete the log file.\n\n**Not verified:** Windows paths, and behaviour in the editor.",
+        "name": "02 Append",
+        "info": "Writes data, then reads it back. Expand msg.file.data in Debug to see the text. Appending adds a line on each click. In dynamic mode createDir belongs in msg.file, not in the hidden static options.\n\nDeploy, then click the numbered Inject buttons in order. Results appear in Debug. Nothing is written until you click. Paths are relative to Node-RED's working directory; no repository checkout or environment variables are needed. Only use the example folder for disposable data. Writes replace their sample files. Cleanup: remove ./node-red-examples/file/write-2 when finished.",
         "x": 220,
         "y": 40,
         "wires": []
     },
     {
-        "id": "w2001",
+        "id": "b770c8d2c6c88455",
         "type": "inject",
-        "z": "w2000",
-        "name": "Append log line",
+        "name": "1. Append a line",
         "props": [
             {
-                "p": "payload"
+                "p": "payload",
+                "v": "$now() & \" - Log entry\\n\"",
+                "vt": "jsonata"
             }
         ],
         "repeat": "",
         "crontab": "",
         "once": false,
-        "onceDelay": 5,
+        "onceDelay": 0.1,
         "topic": "",
-        "payload": "$now() & \" - New log entry\\n\"",
-        "payloadType": "jsonata",
-        "x": 300,
-        "y": 1020,
+        "x": 160,
+        "y": 120,
         "wires": [
             [
-                "w2002"
+                "6631964d9fe1e1ee"
             ]
         ]
     },
     {
-        "id": "w2002",
+        "id": "6631964d9fe1e1ee",
         "type": "file-write",
-        "z": "w2000",
-        "name": "Append application.log",
+        "name": "Append sample",
         "dynamic": false,
         "action": "append",
-        "target": "NODE_RED_EXAMPLE_LOG",
-        "targetType": "env",
+        "target": "./node-red-examples/file/write-2/sample.txt",
+        "targetType": "str",
         "data": "payload",
         "dataType": "msg",
         "createDir": true,
-        "x": 540,
-        "y": 1020,
+        "x": 440,
+        "y": 120,
         "wires": [
             [
-                "w2003"
+                "b61173225f06a26d"
             ]
         ]
     },
     {
-        "id": "w2003",
+        "id": "b61173225f06a26d",
+        "type": "file-read",
+        "name": "Read sample file",
+        "dynamic": false,
+        "source": "./node-red-examples/file/write-2/sample.txt",
+        "sourceType": "str",
+        "target": "file",
+        "targetType": "msg",
+        "actionRead": true,
+        "actionExists": true,
+        "actionStat": true,
+        "x": 740,
+        "y": 120,
+        "wires": [
+            [
+                "e5763427dd8ae43d"
+            ]
+        ]
+    },
+    {
+        "id": "e5763427dd8ae43d",
         "type": "debug",
-        "z": "w2000",
         "name": "msg.file",
         "active": true,
         "tosidebar": true,
@@ -72,10 +81,8 @@
         "tostatus": false,
         "complete": "file",
         "targetType": "msg",
-        "statusVal": "",
-        "statusType": "auto",
-        "x": 770,
-        "y": 1020,
+        "x": 1000,
+        "y": 120,
         "wires": []
     }
 ]

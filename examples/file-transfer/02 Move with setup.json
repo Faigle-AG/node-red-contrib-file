@@ -1,88 +1,71 @@
 [
     {
-        "id": "t2000",
-        "type": "tab",
-        "label": "file-transfer 02 \u00b7 Move with setup",
-        "disabled": true,
-        "info": "**Create a file, then move it**\n\nOne button writes a new file and then moves it, in that order, to the moved path.\n\n**Prerequisites:** the `@faigle/node-red-contrib-file` package.\n\n**Setup:** before you start Node-RED, set these environment variables to **absolute** paths in a\ndisposable folder. A literal `~` or `${...}` is not expanded:\n- `NODE_RED_EXAMPLE_OUTPUT`: a disposable file path to create or overwrite\n- `NODE_RED_EXAMPLE_MOVED`: a disposable file path the file is moved to\n\nConfigure **all** listed variables before you enable the tab. Each node checks its own paths when the flow reaches it: if one is\nunset, that node reports its path as missing and stops, but earlier steps of the same click may already have created or changed\nfiles. Nothing is rolled back.\n\n**Activation:** this tab is disabled. Enable it, deploy, then click **Create source file**.\n\n**Effects:** Creates the output file, then moves it (the output path no longer exists afterwards). Deploying does nothing until you click.\n\n**Expected result:** `msg.file` describing the moved file.\n\n**Cleanup:** delete the moved file.\n\n**Not verified:** Windows paths, and behaviour in the editor."
-    },
-    {
-        "id": "t2005",
+        "id": "5df6292be6c04244",
         "type": "comment",
-        "z": "t2000",
-        "name": "Move with setup (see the tab's description)",
-        "info": "**Create a file, then move it**\n\nOne button writes a new file and then moves it, in that order, to the moved path.\n\n**Prerequisites:** the `@faigle/node-red-contrib-file` package.\n\n**Setup:** before you start Node-RED, set these environment variables to **absolute** paths in a\ndisposable folder. A literal `~` or `${...}` is not expanded:\n- `NODE_RED_EXAMPLE_OUTPUT`: a disposable file path to create or overwrite\n- `NODE_RED_EXAMPLE_MOVED`: a disposable file path the file is moved to\n\nConfigure **all** listed variables before you enable the tab. Each node checks its own paths when the flow reaches it: if one is\nunset, that node reports its path as missing and stops, but earlier steps of the same click may already have created or changed\nfiles. Nothing is rolled back.\n\n**Activation:** this tab is disabled. Enable it, deploy, then click **Create source file**.\n\n**Effects:** Creates the output file, then moves it (the output path no longer exists afterwards). Deploying does nothing until you click.\n\n**Expected result:** `msg.file` describing the moved file.\n\n**Cleanup:** delete the moved file.\n\n**Not verified:** Windows paths, and behaviour in the editor.",
+        "name": "02 Move with setup",
+        "info": "Creates its own source. Copy keeps the source; move removes it. The dynamic delete only removes the example copy. Destinations may be replaced.\n\nDeploy, then click the numbered Inject buttons in order. Results appear in Debug. Nothing is written until you click. Paths are relative to Node-RED's working directory; no repository checkout or environment variables are needed. Only use the example folder for disposable data. Writes replace their sample files. Cleanup: remove ./node-red-examples/file/transfer-2 when finished.",
         "x": 220,
         "y": 40,
         "wires": []
     },
     {
-        "id": "t2001",
+        "id": "fc75fe0a1e71aacf",
+        "type": "file-transfer",
+        "name": "Move sample file",
+        "dynamic": false,
+        "action": "move",
+        "source": "./node-red-examples/file/transfer-2/source.txt",
+        "sourceType": "str",
+        "destination": "./node-red-examples/file/transfer-2/archive/moved.txt",
+        "destinationType": "str",
+        "createDir": true,
+        "x": 740,
+        "y": 120,
+        "wires": [
+            [
+                "81f2831e57f2fc72"
+            ]
+        ]
+    },
+    {
+        "id": "2d1abf8513d8ac17",
         "type": "inject",
-        "name": "Create source file",
-        "props": [
-            {
-                "p": "payload",
-                "v": "Temporary file to move",
-                "vt": "str"
-            }
-        ],
+        "name": "1. Create and move",
+        "props": [],
         "repeat": "",
         "crontab": "",
         "once": false,
-        "onceDelay": 5,
+        "onceDelay": 0.1,
         "topic": "",
-        "x": 180,
+        "x": 160,
         "y": 120,
         "wires": [
             [
-                "t2002"
+                "1ec77c207e4a1e63"
             ]
-        ],
-        "z": "t2000"
+        ]
     },
     {
-        "id": "t2002",
+        "id": "1ec77c207e4a1e63",
         "type": "file-write",
-        "name": "Create move-source.txt",
+        "name": "Create sample file",
         "dynamic": false,
         "action": "write",
-        "target": "NODE_RED_EXAMPLE_OUTPUT",
-        "targetType": "env",
-        "data": "payload",
-        "dataType": "msg",
+        "target": "./node-red-examples/file/transfer-2/source.txt",
+        "targetType": "str",
+        "data": "Hello from Node-RED!\n",
+        "dataType": "str",
         "createDir": true,
-        "x": 420,
+        "x": 440,
         "y": 120,
         "wires": [
             [
-                "t2003"
+                "fc75fe0a1e71aacf"
             ]
-        ],
-        "z": "t2000"
+        ]
     },
     {
-        "id": "t2003",
-        "type": "file-transfer",
-        "name": "Move file",
-        "dynamic": false,
-        "action": "move",
-        "source": "NODE_RED_EXAMPLE_OUTPUT",
-        "sourceType": "env",
-        "destination": "NODE_RED_EXAMPLE_MOVED",
-        "destinationType": "env",
-        "createDir": true,
-        "x": 640,
-        "y": 120,
-        "wires": [
-            [
-                "t2004"
-            ]
-        ],
-        "z": "t2000"
-    },
-    {
-        "id": "t2004",
+        "id": "81f2831e57f2fc72",
         "type": "debug",
         "name": "msg.file",
         "active": true,
@@ -91,11 +74,8 @@
         "tostatus": false,
         "complete": "file",
         "targetType": "msg",
-        "statusVal": "",
-        "statusType": "auto",
-        "x": 840,
+        "x": 1000,
         "y": 120,
-        "wires": [],
-        "z": "t2000"
+        "wires": []
     }
 ]

@@ -1,63 +1,72 @@
 [
     {
-        "id": "a3000",
-        "type": "tab",
-        "label": "file-read 03 \u00b7 Custom target",
-        "disabled": true,
-        "info": "**Store the result under another property**\n\nReads a file, checks it exists and reads its stats, and writes the result to `msg.result` instead of `msg.file`.\n\n**Prerequisites:** the `@faigle/node-red-contrib-file` package.\n\n**Setup:** before you start Node-RED, set these environment variables to **absolute** paths in a\ndisposable folder. A literal `~` or `${...}` is not expanded:\n- `NODE_RED_EXAMPLE_FILE`: an existing, disposable text file to read or copy\n\nConfigure **all** listed variables before you enable the tab. Each node checks its own paths when the flow reaches it: if one is\nunset, that node reports its path as missing and stops, but earlier steps of the same click may already have created or changed\nfiles. Nothing is rolled back.\n\n**Activation:** this tab is disabled. Enable it, deploy, then click **Read settings.js** (the original name; it now reads your file).\n\n**Effects:** Read-only. Deploying does nothing until you click.\n\n**Expected result:** `msg.result` with `data`, `exists: true` and `stats`.\n\n**Cleanup:** delete your test file when you are done.\n\n**Not verified:** Windows paths, and behaviour in the editor."
-    },
-    {
-        "id": "a3004",
+        "id": "4c08e80250d161d8",
         "type": "comment",
-        "z": "a3000",
-        "name": "Custom target (see the tab's description)",
-        "info": "**Store the result under another property**\n\nReads a file, checks it exists and reads its stats, and writes the result to `msg.result` instead of `msg.file`.\n\n**Prerequisites:** the `@faigle/node-red-contrib-file` package.\n\n**Setup:** before you start Node-RED, set these environment variables to **absolute** paths in a\ndisposable folder. A literal `~` or `${...}` is not expanded:\n- `NODE_RED_EXAMPLE_FILE`: an existing, disposable text file to read or copy\n\nConfigure **all** listed variables before you enable the tab. Each node checks its own paths when the flow reaches it: if one is\nunset, that node reports its path as missing and stops, but earlier steps of the same click may already have created or changed\nfiles. Nothing is rolled back.\n\n**Activation:** this tab is disabled. Enable it, deploy, then click **Read settings.js** (the original name; it now reads your file).\n\n**Effects:** Read-only. Deploying does nothing until you click.\n\n**Expected result:** `msg.result` with `data`, `exists: true` and `stats`.\n\n**Cleanup:** delete your test file when you are done.\n\n**Not verified:** Windows paths, and behaviour in the editor.",
+        "name": "03 Custom target",
+        "info": "Creates its own sample, then reads it. Static mode uses the selected typed fields; dynamic mode reads msg.file. The file data is a Buffer.\n\nDeploy, then click the numbered Inject buttons in order. Results appear in Debug. Nothing is written until you click. Paths are relative to Node-RED's working directory; no repository checkout or environment variables are needed. Only use the example folder for disposable data. Writes replace their sample files. Cleanup: remove ./node-red-examples/file/read-3 when finished.",
         "x": 220,
         "y": 40,
         "wires": []
     },
     {
-        "id": "a3001",
+        "id": "7e1031b6fc138baa",
         "type": "inject",
-        "name": "Read settings.js",
+        "name": "1. Create and read sample",
         "props": [],
         "repeat": "",
         "crontab": "",
         "once": false,
-        "onceDelay": 5,
+        "onceDelay": 0.1,
         "topic": "",
-        "x": 190,
+        "x": 160,
         "y": 120,
         "wires": [
             [
-                "a3002"
+                "099489eb984dca32"
             ]
-        ],
-        "z": "a3000"
+        ]
     },
     {
-        "id": "a3002",
+        "id": "099489eb984dca32",
+        "type": "file-write",
+        "name": "Create sample file",
+        "dynamic": false,
+        "action": "write",
+        "target": "./node-red-examples/file/read-3/sample.txt",
+        "targetType": "str",
+        "data": "Hello from Node-RED!\n",
+        "dataType": "str",
+        "createDir": true,
+        "x": 440,
+        "y": 120,
+        "wires": [
+            [
+                "85537d1a922e6d5b"
+            ]
+        ]
+    },
+    {
+        "id": "85537d1a922e6d5b",
         "type": "file-read",
-        "name": "Store under msg.result",
+        "name": "Read sample file",
+        "dynamic": false,
+        "source": "./node-red-examples/file/read-3/sample.txt",
+        "sourceType": "str",
         "target": "result",
         "targetType": "msg",
-        "dynamic": false,
         "actionRead": true,
         "actionExists": true,
         "actionStat": true,
-        "source": "NODE_RED_EXAMPLE_FILE",
-        "sourceType": "env",
-        "x": 420,
+        "x": 740,
         "y": 120,
         "wires": [
             [
-                "a3003"
+                "3bd728d7aff9d140"
             ]
-        ],
-        "z": "a3000"
+        ]
     },
     {
-        "id": "a3003",
+        "id": "3bd728d7aff9d140",
         "type": "debug",
         "name": "msg.result",
         "active": true,
@@ -66,11 +75,8 @@
         "tostatus": false,
         "complete": "result",
         "targetType": "msg",
-        "statusVal": "",
-        "statusType": "auto",
-        "x": 650,
+        "x": 1000,
         "y": 120,
-        "wires": [],
-        "z": "a3000"
+        "wires": []
     }
 ]

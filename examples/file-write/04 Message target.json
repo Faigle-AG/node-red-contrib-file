@@ -1,55 +1,46 @@
 [
     {
-        "id": "w4000",
-        "type": "tab",
-        "label": "file-write 04 \u00b7 Message target",
-        "disabled": true,
-        "info": "**Take the target path from the message**\n\nThe inject puts the target path into `msg.filename` and the text into `msg.payload`; the node writes there.\n\n**Prerequisites:** the `@faigle/node-red-contrib-file` package.\n\n**Setup:** before you start Node-RED, set these environment variables to **absolute** paths in a\ndisposable folder. A literal `~` or `${...}` is not expanded:\n- `NODE_RED_EXAMPLE_OUTPUT`: a disposable file path to create or overwrite\n\nConfigure **all** listed variables before you enable the tab. Each node checks its own paths when the flow reaches it: if one is\nunset, that node reports its path as missing and stops, but earlier steps of the same click may already have created or changed\nfiles. Nothing is rolled back.\n\n**Activation:** this tab is disabled. Enable it, deploy, then click **Set filename + payload**.\n\n**Effects:** Creates or overwrites the output file. Deploying does nothing until you click.\n\n**Expected result:** the file contains `Target path came from msg.filename`.\n\n**Cleanup:** delete the output file.\n\n**Not verified:** Windows paths, and behaviour in the editor."
-    },
-    {
-        "id": "w4004",
+        "id": "f5aaa60aefa53427",
         "type": "comment",
-        "z": "w4000",
-        "name": "Message target (see the tab's description)",
-        "info": "**Take the target path from the message**\n\nThe inject puts the target path into `msg.filename` and the text into `msg.payload`; the node writes there.\n\n**Prerequisites:** the `@faigle/node-red-contrib-file` package.\n\n**Setup:** before you start Node-RED, set these environment variables to **absolute** paths in a\ndisposable folder. A literal `~` or `${...}` is not expanded:\n- `NODE_RED_EXAMPLE_OUTPUT`: a disposable file path to create or overwrite\n\nConfigure **all** listed variables before you enable the tab. Each node checks its own paths when the flow reaches it: if one is\nunset, that node reports its path as missing and stops, but earlier steps of the same click may already have created or changed\nfiles. Nothing is rolled back.\n\n**Activation:** this tab is disabled. Enable it, deploy, then click **Set filename + payload**.\n\n**Effects:** Creates or overwrites the output file. Deploying does nothing until you click.\n\n**Expected result:** the file contains `Target path came from msg.filename`.\n\n**Cleanup:** delete the output file.\n\n**Not verified:** Windows paths, and behaviour in the editor.",
+        "name": "04 Message target",
+        "info": "Writes data, then reads it back. Expand msg.file.data in Debug to see the text. Appending adds a line on each click. In dynamic mode createDir belongs in msg.file, not in the hidden static options.\n\nDeploy, then click the numbered Inject buttons in order. Results appear in Debug. Nothing is written until you click. Paths are relative to Node-RED's working directory; no repository checkout or environment variables are needed. Only use the example folder for disposable data. Writes replace their sample files. Cleanup: remove ./node-red-examples/file/write-4 when finished.",
         "x": 220,
         "y": 40,
         "wires": []
     },
     {
-        "id": "w4001",
+        "id": "17a4c6b4f2214529",
         "type": "inject",
-        "name": "Set filename + payload",
+        "name": "1. Write sample",
         "props": [
             {
-                "p": "filename",
-                "v": "NODE_RED_EXAMPLE_OUTPUT",
-                "vt": "env"
+                "p": "payload",
+                "v": "Hello from Node-RED!\n",
+                "vt": "str"
             },
             {
-                "p": "payload",
-                "v": "Target path came from msg.filename",
+                "p": "filename",
+                "v": "./node-red-examples/file/write-4/sample.txt",
                 "vt": "str"
             }
         ],
         "repeat": "",
         "crontab": "",
         "once": false,
-        "onceDelay": 5,
+        "onceDelay": 0.1,
         "topic": "",
-        "x": 190,
+        "x": 160,
         "y": 120,
         "wires": [
             [
-                "w4002"
+                "c322c76b325b4c46"
             ]
-        ],
-        "z": "w4000"
+        ]
     },
     {
-        "id": "w4002",
+        "id": "c322c76b325b4c46",
         "type": "file-write",
-        "name": "Write path from msg.filename",
+        "name": "Write sample",
         "dynamic": false,
         "action": "write",
         "target": "filename",
@@ -57,17 +48,36 @@
         "data": "payload",
         "dataType": "msg",
         "createDir": true,
-        "x": 450,
+        "x": 440,
         "y": 120,
         "wires": [
             [
-                "w4003"
+                "49d745d0d6766de3"
             ]
-        ],
-        "z": "w4000"
+        ]
     },
     {
-        "id": "w4003",
+        "id": "49d745d0d6766de3",
+        "type": "file-read",
+        "name": "Read sample file",
+        "dynamic": false,
+        "source": "./node-red-examples/file/write-4/sample.txt",
+        "sourceType": "str",
+        "target": "file",
+        "targetType": "msg",
+        "actionRead": true,
+        "actionExists": true,
+        "actionStat": true,
+        "x": 740,
+        "y": 120,
+        "wires": [
+            [
+                "23cb760884850199"
+            ]
+        ]
+    },
+    {
+        "id": "23cb760884850199",
         "type": "debug",
         "name": "msg.file",
         "active": true,
@@ -76,11 +86,8 @@
         "tostatus": false,
         "complete": "file",
         "targetType": "msg",
-        "statusVal": "",
-        "statusType": "auto",
-        "x": 680,
+        "x": 1000,
         "y": 120,
-        "wires": [],
-        "z": "w4000"
+        "wires": []
     }
 ]

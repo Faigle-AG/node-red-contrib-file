@@ -1,93 +1,54 @@
 [
     {
-        "id": "w3000",
-        "type": "tab",
-        "label": "file-write 03 \u00b7 Dynamic actions",
-        "disabled": true,
-        "info": "**Write or append per message**\n\nWith **Load from msg.file**, each message names its action, path and data. Click **Dynamic write**, then **Dynamic append**.\n\n**Prerequisites:** the `@faigle/node-red-contrib-file` package.\n\n**Setup:** before you start Node-RED, set these environment variables to **absolute** paths in a\ndisposable folder. A literal `~` or `${...}` is not expanded:\n- `NODE_RED_EXAMPLE_OUTPUT`: a disposable file path to create or overwrite\n\nConfigure **all** listed variables before you enable the tab. Each node checks its own paths when the flow reaches it: if one is\nunset, that node reports its path as missing and stops, but earlier steps of the same click may already have created or changed\nfiles. Nothing is rolled back.\n\n**Activation:** this tab is disabled. Enable it, deploy, then click **Dynamic write**, then **Dynamic append**.\n\n**Effects:** Creates or overwrites the output file, then appends to it. Deploying does nothing until you click.\n\n**Expected result:** the file contains `Created dynamically` and then `Appended dynamically`, each on its own line.\n\n**Cleanup:** delete the output file.\n\n**Not verified:** Windows paths, and behaviour in the editor."
-    },
-    {
-        "id": "w3005",
+        "id": "eaa99b8b3ddd0577",
         "type": "comment",
-        "z": "w3000",
-        "name": "Dynamic actions (see the tab's description)",
-        "info": "**Write or append per message**\n\nWith **Load from msg.file**, each message names its action, path and data. Click **Dynamic write**, then **Dynamic append**.\n\n**Prerequisites:** the `@faigle/node-red-contrib-file` package.\n\n**Setup:** before you start Node-RED, set these environment variables to **absolute** paths in a\ndisposable folder. A literal `~` or `${...}` is not expanded:\n- `NODE_RED_EXAMPLE_OUTPUT`: a disposable file path to create or overwrite\n\nConfigure **all** listed variables before you enable the tab. Each node checks its own paths when the flow reaches it: if one is\nunset, that node reports its path as missing and stops, but earlier steps of the same click may already have created or changed\nfiles. Nothing is rolled back.\n\n**Activation:** this tab is disabled. Enable it, deploy, then click **Dynamic write**, then **Dynamic append**.\n\n**Effects:** Creates or overwrites the output file, then appends to it. Deploying does nothing until you click.\n\n**Expected result:** the file contains `Created dynamically` and then `Appended dynamically`, each on its own line.\n\n**Cleanup:** delete the output file.\n\n**Not verified:** Windows paths, and behaviour in the editor.",
+        "name": "03 Dynamic actions",
+        "info": "Writes data, then reads it back. Expand msg.file.data in Debug to see the text. Appending adds a line on each click. In dynamic mode createDir belongs in msg.file, not in the hidden static options.\n\nDeploy, then click the numbered Inject buttons in order. Results appear in Debug. Nothing is written until you click. Paths are relative to Node-RED's working directory; no repository checkout or environment variables are needed. Only use the example folder for disposable data. Writes replace their sample files. Cleanup: remove ./node-red-examples/file/write-3 when finished.",
         "x": 220,
         "y": 40,
         "wires": []
     },
     {
-        "id": "w3001",
-        "type": "inject",
-        "name": "Dynamic write",
-        "props": [
-            {
-                "p": "file",
-                "v": "{\"action\": \"write\", \"path\": $env(\"NODE_RED_EXAMPLE_OUTPUT\"), \"data\": \"Created dynamically\\n\"}",
-                "vt": "jsonata"
-            }
-        ],
-        "repeat": "",
-        "crontab": "",
-        "once": false,
-        "onceDelay": 5,
-        "topic": "",
-        "x": 170,
-        "y": 90,
-        "wires": [
-            [
-                "w3003"
-            ]
-        ],
-        "z": "w3000"
-    },
-    {
-        "id": "w3002",
-        "type": "inject",
-        "name": "Dynamic append",
-        "props": [
-            {
-                "p": "file",
-                "v": "{\"action\": \"append\", \"path\": $env(\"NODE_RED_EXAMPLE_OUTPUT\"), \"data\": \"Appended dynamically\\n\"}",
-                "vt": "jsonata"
-            }
-        ],
-        "repeat": "",
-        "crontab": "",
-        "once": false,
-        "onceDelay": 5,
-        "topic": "",
-        "x": 180,
-        "y": 150,
-        "wires": [
-            [
-                "w3003"
-            ]
-        ],
-        "z": "w3000"
-    },
-    {
-        "id": "w3003",
+        "id": "94a9899f746c6805",
         "type": "file-write",
-        "name": "Dynamic file write",
+        "name": "Action and data from msg.file",
         "dynamic": true,
         "action": "write",
         "target": "",
         "targetType": "str",
-        "data": "file.data",
-        "dataType": "msg",
+        "data": "Hello from Node-RED!\n",
+        "dataType": "str",
         "createDir": true,
-        "x": 430,
+        "x": 440,
         "y": 120,
         "wires": [
             [
-                "w3004"
+                "b433ed38c0972a67"
             ]
-        ],
-        "z": "w3000"
+        ]
     },
     {
-        "id": "w3004",
+        "id": "b433ed38c0972a67",
+        "type": "file-read",
+        "name": "Read sample file",
+        "dynamic": false,
+        "source": "./node-red-examples/file/write-3/sample.txt",
+        "sourceType": "str",
+        "target": "file",
+        "targetType": "msg",
+        "actionRead": true,
+        "actionExists": true,
+        "actionStat": true,
+        "x": 740,
+        "y": 120,
+        "wires": [
+            [
+                "37c0bcc9b0b330d2"
+            ]
+        ]
+    },
+    {
+        "id": "37c0bcc9b0b330d2",
         "type": "debug",
         "name": "msg.file",
         "active": true,
@@ -96,11 +57,56 @@
         "tostatus": false,
         "complete": "file",
         "targetType": "msg",
-        "statusVal": "",
-        "statusType": "auto",
-        "x": 640,
+        "x": 1000,
         "y": 120,
-        "wires": [],
-        "z": "w3000"
+        "wires": []
+    },
+    {
+        "id": "b11329a92b377c72",
+        "type": "inject",
+        "name": "1. write",
+        "props": [
+            {
+                "p": "file",
+                "v": "{\"action\":\"write\",\"path\":\"./node-red-examples/file/write-3/sample.txt\",\"data\":\"write dynamically\\n\",\"createDir\":true}",
+                "vt": "json"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "x": 160,
+        "y": 120,
+        "wires": [
+            [
+                "94a9899f746c6805"
+            ]
+        ]
+    },
+    {
+        "id": "18a0f8e8694d2437",
+        "type": "inject",
+        "name": "2. append",
+        "props": [
+            {
+                "p": "file",
+                "v": "{\"action\":\"append\",\"path\":\"./node-red-examples/file/write-3/sample.txt\",\"data\":\"append dynamically\\n\",\"createDir\":true}",
+                "vt": "json"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "x": 160,
+        "y": 220,
+        "wires": [
+            [
+                "94a9899f746c6805"
+            ]
+        ]
     }
 ]

@@ -1,62 +1,71 @@
 [
     {
-        "id": "t1000",
-        "type": "tab",
-        "label": "file-transfer 01 \u00b7 Static copy",
-        "disabled": true,
-        "info": "**Copy one file**\n\nCopies the chosen file to the chosen copy path, creating missing parent folders.\n\n**Prerequisites:** the `@faigle/node-red-contrib-file` package.\n\n**Setup:** before you start Node-RED, set these environment variables to **absolute** paths in a\ndisposable folder. A literal `~` or `${...}` is not expanded:\n- `NODE_RED_EXAMPLE_FILE`: an existing, disposable text file to read or copy\n- `NODE_RED_EXAMPLE_COPY`: a disposable file path for the copy\n\nConfigure **all** listed variables before you enable the tab. Each node checks its own paths when the flow reaches it: if one is\nunset, that node reports its path as missing and stops, but earlier steps of the same click may already have created or changed\nfiles. Nothing is rolled back.\n\n**Activation:** this tab is disabled. Enable it, deploy, then click **Copy settings.js** (the original name; it now copies your file).\n\n**Effects:** Creates or overwrites the copy. Deploying does nothing until you click.\n\n**Expected result:** `msg.file` describing the copy.\n\n**Cleanup:** delete the copy and your test file.\n\n**Not verified:** Windows paths, and behaviour in the editor."
-    },
-    {
-        "id": "t1004",
+        "id": "ccd8913b0de885fd",
         "type": "comment",
-        "z": "t1000",
-        "name": "Static copy (see the tab's description)",
-        "info": "**Copy one file**\n\nCopies the chosen file to the chosen copy path, creating missing parent folders.\n\n**Prerequisites:** the `@faigle/node-red-contrib-file` package.\n\n**Setup:** before you start Node-RED, set these environment variables to **absolute** paths in a\ndisposable folder. A literal `~` or `${...}` is not expanded:\n- `NODE_RED_EXAMPLE_FILE`: an existing, disposable text file to read or copy\n- `NODE_RED_EXAMPLE_COPY`: a disposable file path for the copy\n\nConfigure **all** listed variables before you enable the tab. Each node checks its own paths when the flow reaches it: if one is\nunset, that node reports its path as missing and stops, but earlier steps of the same click may already have created or changed\nfiles. Nothing is rolled back.\n\n**Activation:** this tab is disabled. Enable it, deploy, then click **Copy settings.js** (the original name; it now copies your file).\n\n**Effects:** Creates or overwrites the copy. Deploying does nothing until you click.\n\n**Expected result:** `msg.file` describing the copy.\n\n**Cleanup:** delete the copy and your test file.\n\n**Not verified:** Windows paths, and behaviour in the editor.",
+        "name": "01 Static copy",
+        "info": "Creates its own source. Copy keeps the source; move removes it. The dynamic delete only removes the example copy. Destinations may be replaced.\n\nDeploy, then click the numbered Inject buttons in order. Results appear in Debug. Nothing is written until you click. Paths are relative to Node-RED's working directory; no repository checkout or environment variables are needed. Only use the example folder for disposable data. Writes replace their sample files. Cleanup: remove ./node-red-examples/file/transfer-1 when finished.",
         "x": 220,
         "y": 40,
         "wires": []
     },
     {
-        "id": "t1001",
+        "id": "0ae9f73430900755",
+        "type": "file-transfer",
+        "name": "Copy sample file",
+        "dynamic": false,
+        "action": "copy",
+        "source": "./node-red-examples/file/transfer-1/source.txt",
+        "sourceType": "str",
+        "destination": "./node-red-examples/file/transfer-1/copy.txt",
+        "destinationType": "str",
+        "createDir": true,
+        "x": 740,
+        "y": 120,
+        "wires": [
+            [
+                "be6e463f31e50801"
+            ]
+        ]
+    },
+    {
+        "id": "36fe7f8e8518be60",
         "type": "inject",
-        "name": "Copy settings.js",
+        "name": "1. Create and copy",
         "props": [],
         "repeat": "",
         "crontab": "",
         "once": false,
-        "onceDelay": 5,
+        "onceDelay": 0.1,
         "topic": "",
-        "x": 180,
+        "x": 160,
         "y": 120,
         "wires": [
             [
-                "t1002"
+                "5142499f0bd53fe5"
             ]
-        ],
-        "z": "t1000"
+        ]
     },
     {
-        "id": "t1002",
-        "type": "file-transfer",
-        "name": "Copy settings.js",
+        "id": "5142499f0bd53fe5",
+        "type": "file-write",
+        "name": "Create sample file",
         "dynamic": false,
-        "action": "copy",
-        "source": "NODE_RED_EXAMPLE_FILE",
-        "sourceType": "env",
-        "destination": "NODE_RED_EXAMPLE_COPY",
-        "destinationType": "env",
+        "action": "write",
+        "target": "./node-red-examples/file/transfer-1/source.txt",
+        "targetType": "str",
+        "data": "Hello from Node-RED!\n",
+        "dataType": "str",
         "createDir": true,
-        "x": 410,
+        "x": 440,
         "y": 120,
         "wires": [
             [
-                "t1003"
+                "0ae9f73430900755"
             ]
-        ],
-        "z": "t1000"
+        ]
     },
     {
-        "id": "t1003",
+        "id": "be6e463f31e50801",
         "type": "debug",
         "name": "msg.file",
         "active": true,
@@ -65,11 +74,8 @@
         "tostatus": false,
         "complete": "file",
         "targetType": "msg",
-        "statusVal": "",
-        "statusType": "auto",
-        "x": 620,
+        "x": 1000,
         "y": 120,
-        "wires": [],
-        "z": "t1000"
+        "wires": []
     }
 ]

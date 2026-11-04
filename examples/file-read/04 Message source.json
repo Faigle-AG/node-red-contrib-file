@@ -1,69 +1,78 @@
 [
     {
-        "id": "a4000",
-        "type": "tab",
-        "label": "file-read 04 \u00b7 Message source",
-        "disabled": true,
-        "info": "**Take the path from the message**\n\nThe inject puts the path into `msg.filename`, and the node reads the path from there (source type `msg`).\n\n**Prerequisites:** the `@faigle/node-red-contrib-file` package.\n\n**Setup:** before you start Node-RED, set these environment variables to **absolute** paths in a\ndisposable folder. A literal `~` or `${...}` is not expanded:\n- `NODE_RED_EXAMPLE_FILE`: an existing, disposable text file to read or copy\n\nConfigure **all** listed variables before you enable the tab. Each node checks its own paths when the flow reaches it: if one is\nunset, that node reports its path as missing and stops, but earlier steps of the same click may already have created or changed\nfiles. Nothing is rolled back.\n\n**Activation:** this tab is disabled. Enable it, deploy, then click **Set msg.filename**.\n\n**Effects:** Read-only. Deploying does nothing until you click.\n\n**Expected result:** `msg.file` with `data`, `exists: true` and `stats`.\n\n**Cleanup:** delete your test file when you are done.\n\n**Not verified:** Windows paths, and behaviour in the editor."
-    },
-    {
-        "id": "a4004",
+        "id": "e4f2156d40aaab24",
         "type": "comment",
-        "z": "a4000",
-        "name": "Message source (see the tab's description)",
-        "info": "**Take the path from the message**\n\nThe inject puts the path into `msg.filename`, and the node reads the path from there (source type `msg`).\n\n**Prerequisites:** the `@faigle/node-red-contrib-file` package.\n\n**Setup:** before you start Node-RED, set these environment variables to **absolute** paths in a\ndisposable folder. A literal `~` or `${...}` is not expanded:\n- `NODE_RED_EXAMPLE_FILE`: an existing, disposable text file to read or copy\n\nConfigure **all** listed variables before you enable the tab. Each node checks its own paths when the flow reaches it: if one is\nunset, that node reports its path as missing and stops, but earlier steps of the same click may already have created or changed\nfiles. Nothing is rolled back.\n\n**Activation:** this tab is disabled. Enable it, deploy, then click **Set msg.filename**.\n\n**Effects:** Read-only. Deploying does nothing until you click.\n\n**Expected result:** `msg.file` with `data`, `exists: true` and `stats`.\n\n**Cleanup:** delete your test file when you are done.\n\n**Not verified:** Windows paths, and behaviour in the editor.",
+        "name": "04 Message source",
+        "info": "Creates its own sample, then reads it. Static mode uses the selected typed fields; dynamic mode reads msg.file. The file data is a Buffer.\n\nDeploy, then click the numbered Inject buttons in order. Results appear in Debug. Nothing is written until you click. Paths are relative to Node-RED's working directory; no repository checkout or environment variables are needed. Only use the example folder for disposable data. Writes replace their sample files. Cleanup: remove ./node-red-examples/file/read-4 when finished.",
         "x": 220,
         "y": 40,
         "wires": []
     },
     {
-        "id": "a4001",
+        "id": "d28b888901476820",
         "type": "inject",
-        "name": "Set msg.filename",
+        "name": "1. Create and read sample",
         "props": [
             {
                 "p": "filename",
-                "v": "NODE_RED_EXAMPLE_FILE",
-                "vt": "env"
+                "v": "./node-red-examples/file/read-4/sample.txt",
+                "vt": "str"
             }
         ],
         "repeat": "",
         "crontab": "",
         "once": false,
-        "onceDelay": 5,
+        "onceDelay": 0.1,
         "topic": "",
-        "x": 190,
+        "x": 160,
         "y": 120,
         "wires": [
             [
-                "a4002"
+                "31d483223b41b27d"
             ]
-        ],
-        "z": "a4000"
+        ]
     },
     {
-        "id": "a4002",
-        "type": "file-read",
-        "name": "Read path from msg.filename",
-        "target": "file",
-        "targetType": "msg",
+        "id": "31d483223b41b27d",
+        "type": "file-write",
+        "name": "Create sample file",
         "dynamic": false,
-        "actionRead": true,
-        "actionExists": true,
-        "actionStat": true,
-        "source": "filename",
-        "sourceType": "msg",
+        "action": "write",
+        "target": "./node-red-examples/file/read-4/sample.txt",
+        "targetType": "str",
+        "data": "Hello from Node-RED!\n",
+        "dataType": "str",
+        "createDir": true,
         "x": 440,
         "y": 120,
         "wires": [
             [
-                "a4003"
+                "18ed74a0eac05920"
             ]
-        ],
-        "z": "a4000"
+        ]
     },
     {
-        "id": "a4003",
+        "id": "18ed74a0eac05920",
+        "type": "file-read",
+        "name": "Read sample file",
+        "dynamic": false,
+        "source": "filename",
+        "sourceType": "msg",
+        "target": "file",
+        "targetType": "msg",
+        "actionRead": true,
+        "actionExists": true,
+        "actionStat": true,
+        "x": 740,
+        "y": 120,
+        "wires": [
+            [
+                "573f1c3c892c1135"
+            ]
+        ]
+    },
+    {
+        "id": "573f1c3c892c1135",
         "type": "debug",
         "name": "msg.file",
         "active": true,
@@ -72,11 +81,8 @@
         "tostatus": false,
         "complete": "file",
         "targetType": "msg",
-        "statusVal": "",
-        "statusType": "auto",
-        "x": 680,
+        "x": 1000,
         "y": 120,
-        "wires": [],
-        "z": "a4000"
+        "wires": []
     }
 ]

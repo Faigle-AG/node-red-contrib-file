@@ -12,6 +12,12 @@ It provides three storage nodes for common filesystem operations:
 
 ## Nodes
 
+## Importable examples
+
+See [examples](examples/README.md) for 13 flows covering reads, writes, transfers, dynamic actions and typed/context values. They create fixtures under `./node-red-examples/file` rather than relying on checkout test files. Follow the setup Injects in order and remove only this dedicated folder afterward. Tests execute the actual flows on isolated temporary files.
+
+Editor **Source**, **Destination** and **Target** labels distinguish paths from writable properties; saved field names and output shapes are unchanged.
+
 ### file-read
 
 Reads a file from the filesystem, checks whether it exists, or returns file statistics.
@@ -94,6 +100,10 @@ msg.file = {
 };
 return msg;
 ```
+
+## Visual testing
+
+[Playwright visual tests](test/visual/README.md) cover every example and the worker/configuration editor settings. Use `npm run test:visual:install`, then `npm run test:visual:update` to create and review baselines; `npm run test:visual` compares them and `npm run test:visual:ui` opens the interactive runner. These tests use an isolated editor and never deploy the flows. Tests are available in the source checkout, not the published npm package.
 
 ## Storage Message Protocol (msg.file)
 

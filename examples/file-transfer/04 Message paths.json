@@ -1,55 +1,17 @@
 [
     {
-        "id": "t4000",
-        "type": "tab",
-        "label": "file-transfer 04 \u00b7 Message paths",
-        "disabled": true,
-        "info": "**Take both paths from the message**\n\nThe inject puts the source and destination into `msg.sourcePath` and `msg.destinationPath`, and the node copies between them.\n\n**Prerequisites:** the `@faigle/node-red-contrib-file` package.\n\n**Setup:** before you start Node-RED, set these environment variables to **absolute** paths in a\ndisposable folder. A literal `~` or `${...}` is not expanded:\n- `NODE_RED_EXAMPLE_FILE`: an existing, disposable text file to read or copy\n- `NODE_RED_EXAMPLE_COPY`: a disposable file path for the copy\n\nConfigure **all** listed variables before you enable the tab. Each node checks its own paths when the flow reaches it: if one is\nunset, that node reports its path as missing and stops, but earlier steps of the same click may already have created or changed\nfiles. Nothing is rolled back.\n\n**Activation:** this tab is disabled. Enable it, deploy, then click **Set source + destination**.\n\n**Effects:** Creates or overwrites the copy. Deploying does nothing until you click.\n\n**Expected result:** `msg.file` describing the copy.\n\n**Cleanup:** delete the copy and your test file.\n\n**Not verified:** Windows paths, and behaviour in the editor."
-    },
-    {
-        "id": "t4004",
+        "id": "c6c405580b601127",
         "type": "comment",
-        "z": "t4000",
-        "name": "Message paths (see the tab's description)",
-        "info": "**Take both paths from the message**\n\nThe inject puts the source and destination into `msg.sourcePath` and `msg.destinationPath`, and the node copies between them.\n\n**Prerequisites:** the `@faigle/node-red-contrib-file` package.\n\n**Setup:** before you start Node-RED, set these environment variables to **absolute** paths in a\ndisposable folder. A literal `~` or `${...}` is not expanded:\n- `NODE_RED_EXAMPLE_FILE`: an existing, disposable text file to read or copy\n- `NODE_RED_EXAMPLE_COPY`: a disposable file path for the copy\n\nConfigure **all** listed variables before you enable the tab. Each node checks its own paths when the flow reaches it: if one is\nunset, that node reports its path as missing and stops, but earlier steps of the same click may already have created or changed\nfiles. Nothing is rolled back.\n\n**Activation:** this tab is disabled. Enable it, deploy, then click **Set source + destination**.\n\n**Effects:** Creates or overwrites the copy. Deploying does nothing until you click.\n\n**Expected result:** `msg.file` describing the copy.\n\n**Cleanup:** delete the copy and your test file.\n\n**Not verified:** Windows paths, and behaviour in the editor.",
+        "name": "04 Message paths",
+        "info": "Creates its own source. Copy keeps the source; move removes it. The dynamic delete only removes the example copy. Destinations may be replaced.\n\nDeploy, then click the numbered Inject buttons in order. Results appear in Debug. Nothing is written until you click. Paths are relative to Node-RED's working directory; no repository checkout or environment variables are needed. Only use the example folder for disposable data. Writes replace their sample files. Cleanup: remove ./node-red-examples/file/transfer-4 when finished.",
         "x": 220,
         "y": 40,
         "wires": []
     },
     {
-        "id": "t4001",
-        "type": "inject",
-        "name": "Set source + destination",
-        "props": [
-            {
-                "p": "sourcePath",
-                "v": "NODE_RED_EXAMPLE_FILE",
-                "vt": "env"
-            },
-            {
-                "p": "destinationPath",
-                "v": "NODE_RED_EXAMPLE_COPY",
-                "vt": "env"
-            }
-        ],
-        "repeat": "",
-        "crontab": "",
-        "once": false,
-        "onceDelay": 5,
-        "topic": "",
-        "x": 190,
-        "y": 120,
-        "wires": [
-            [
-                "t4002"
-            ]
-        ],
-        "z": "t4000"
-    },
-    {
-        "id": "t4002",
+        "id": "e3438a9781f9442b",
         "type": "file-transfer",
-        "name": "Copy paths from msg",
+        "name": "Copy sample file",
         "dynamic": false,
         "action": "copy",
         "source": "sourcePath",
@@ -57,17 +19,64 @@
         "destination": "destinationPath",
         "destinationType": "msg",
         "createDir": true,
+        "x": 740,
+        "y": 120,
+        "wires": [
+            [
+                "514c882ff638fc24"
+            ]
+        ]
+    },
+    {
+        "id": "c9679da4778b0dca",
+        "type": "inject",
+        "name": "1. Create and copy",
+        "props": [
+            {
+                "p": "sourcePath",
+                "v": "./node-red-examples/file/transfer-4/source.txt",
+                "vt": "str"
+            },
+            {
+                "p": "destinationPath",
+                "v": "./node-red-examples/file/transfer-4/copy.txt",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "x": 160,
+        "y": 120,
+        "wires": [
+            [
+                "92b2f0c7f7be858d"
+            ]
+        ]
+    },
+    {
+        "id": "92b2f0c7f7be858d",
+        "type": "file-write",
+        "name": "Create sample file",
+        "dynamic": false,
+        "action": "write",
+        "target": "./node-red-examples/file/transfer-4/source.txt",
+        "targetType": "str",
+        "data": "Hello from Node-RED!\n",
+        "dataType": "str",
+        "createDir": true,
         "x": 440,
         "y": 120,
         "wires": [
             [
-                "t4003"
+                "e3438a9781f9442b"
             ]
-        ],
-        "z": "t4000"
+        ]
     },
     {
-        "id": "t4003",
+        "id": "514c882ff638fc24",
         "type": "debug",
         "name": "msg.file",
         "active": true,
@@ -76,11 +85,8 @@
         "tostatus": false,
         "complete": "file",
         "targetType": "msg",
-        "statusVal": "",
-        "statusType": "auto",
-        "x": 650,
+        "x": 1000,
         "y": 120,
-        "wires": [],
-        "z": "t4000"
+        "wires": []
     }
 ]

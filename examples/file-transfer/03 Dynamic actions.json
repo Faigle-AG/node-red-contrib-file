@@ -1,118 +1,52 @@
 [
     {
-        "id": "t3000",
-        "type": "tab",
-        "label": "file-transfer 03 \u00b7 Dynamic actions",
-        "disabled": true,
-        "info": "**Copy, move and delete per message**\n\nWith **Load from msg.file**, each message names its action and paths. Click the three buttons in order: copy your file, move the copy, delete the moved copy.\n\n**Prerequisites:** the `@faigle/node-red-contrib-file` package.\n\n**Setup:** before you start Node-RED, set these environment variables to **absolute** paths in a\ndisposable folder. A literal `~` or `${...}` is not expanded:\n- `NODE_RED_EXAMPLE_FILE`: an existing, disposable text file to read or copy\n- `NODE_RED_EXAMPLE_COPY`: a disposable file path for the copy\n- `NODE_RED_EXAMPLE_MOVED`: a disposable file path the file is moved to\n\nConfigure **all** listed variables before you enable the tab. Each node checks its own paths when the flow reaches it: if one is\nunset, that node reports its path as missing and stops, but earlier steps of the same click may already have created or changed\nfiles. Nothing is rolled back.\n\n**Activation:** this tab is disabled. Enable it, deploy, then click **Dynamic copy**, **Dynamic move** and **Dynamic delete** in this order.\n\n**Effects:** Creates the copy, moves it, then deletes the moved copy. A delete is not undone. Deploying does nothing until you click.\n\n**Expected result:** `msg.file` after each step.\n\n**Cleanup:** nothing remains except your test file, which you can delete.\n\n**Not verified:** Windows paths, and behaviour in the editor."
-    },
-    {
-        "id": "t3006",
+        "id": "ff1cc26cf8f7e499",
         "type": "comment",
-        "z": "t3000",
-        "name": "Dynamic actions (see the tab's description)",
-        "info": "**Copy, move and delete per message**\n\nWith **Load from msg.file**, each message names its action and paths. Click the three buttons in order: copy your file, move the copy, delete the moved copy.\n\n**Prerequisites:** the `@faigle/node-red-contrib-file` package.\n\n**Setup:** before you start Node-RED, set these environment variables to **absolute** paths in a\ndisposable folder. A literal `~` or `${...}` is not expanded:\n- `NODE_RED_EXAMPLE_FILE`: an existing, disposable text file to read or copy\n- `NODE_RED_EXAMPLE_COPY`: a disposable file path for the copy\n- `NODE_RED_EXAMPLE_MOVED`: a disposable file path the file is moved to\n\nConfigure **all** listed variables before you enable the tab. Each node checks its own paths when the flow reaches it: if one is\nunset, that node reports its path as missing and stops, but earlier steps of the same click may already have created or changed\nfiles. Nothing is rolled back.\n\n**Activation:** this tab is disabled. Enable it, deploy, then click **Dynamic copy**, **Dynamic move** and **Dynamic delete** in this order.\n\n**Effects:** Creates the copy, moves it, then deletes the moved copy. A delete is not undone. Deploying does nothing until you click.\n\n**Expected result:** `msg.file` after each step.\n\n**Cleanup:** nothing remains except your test file, which you can delete.\n\n**Not verified:** Windows paths, and behaviour in the editor.",
+        "name": "03 Dynamic actions",
+        "info": "Creates its own source. Copy keeps the source; move removes it. The dynamic delete only removes the example copy. Destinations may be replaced.\n\nDeploy, then click the numbered Inject buttons in order. Results appear in Debug. Nothing is written until you click. Paths are relative to Node-RED's working directory; no repository checkout or environment variables are needed. Only use the example folder for disposable data. Writes replace their sample files. Cleanup: remove ./node-red-examples/file/transfer-3 when finished.",
         "x": 220,
         "y": 40,
         "wires": []
     },
     {
-        "id": "t3001",
+        "id": "2a2c703a5c00cbd9",
         "type": "inject",
-        "name": "Dynamic copy",
-        "props": [
-            {
-                "p": "file",
-                "v": "{\"action\": \"copy\", \"source\": $env(\"NODE_RED_EXAMPLE_FILE\"), \"destination\": $env(\"NODE_RED_EXAMPLE_COPY\")}",
-                "vt": "jsonata"
-            }
-        ],
+        "name": "1. Create source",
+        "props": [],
         "repeat": "",
         "crontab": "",
         "once": false,
-        "onceDelay": 5,
+        "onceDelay": 0.1,
         "topic": "",
-        "x": 170,
-        "y": 80,
+        "x": 160,
+        "y": 120,
         "wires": [
             [
-                "t3004"
+                "034c1d7835256570"
             ]
-        ],
-        "z": "t3000"
+        ]
     },
     {
-        "id": "t3002",
-        "type": "inject",
-        "name": "Dynamic move",
-        "props": [
-            {
-                "p": "file",
-                "v": "{\"action\": \"move\", \"source\": $env(\"NODE_RED_EXAMPLE_COPY\"), \"destination\": $env(\"NODE_RED_EXAMPLE_MOVED\")}",
-                "vt": "jsonata"
-            }
-        ],
-        "repeat": "",
-        "crontab": "",
-        "once": false,
-        "onceDelay": 5,
-        "topic": "",
-        "x": 170,
-        "y": 140,
-        "wires": [
-            [
-                "t3004"
-            ]
-        ],
-        "z": "t3000"
-    },
-    {
-        "id": "t3003",
-        "type": "inject",
-        "name": "Dynamic delete",
-        "props": [
-            {
-                "p": "file",
-                "v": "{\"action\": \"delete\", \"source\": $env(\"NODE_RED_EXAMPLE_MOVED\")}",
-                "vt": "jsonata"
-            }
-        ],
-        "repeat": "",
-        "crontab": "",
-        "once": false,
-        "onceDelay": 5,
-        "topic": "",
-        "x": 170,
-        "y": 200,
-        "wires": [
-            [
-                "t3004"
-            ]
-        ],
-        "z": "t3000"
-    },
-    {
-        "id": "t3004",
-        "type": "file-transfer",
-        "name": "Dynamic file transfer",
-        "dynamic": true,
-        "action": "move",
-        "source": "",
-        "sourceType": "str",
-        "destination": "",
-        "destinationType": "str",
+        "id": "034c1d7835256570",
+        "type": "file-write",
+        "name": "Create sample file",
+        "dynamic": false,
+        "action": "write",
+        "target": "./node-red-examples/file/transfer-3/source.txt",
+        "targetType": "str",
+        "data": "Hello from Node-RED!\n",
+        "dataType": "str",
         "createDir": true,
-        "x": 430,
-        "y": 140,
+        "x": 440,
+        "y": 120,
         "wires": [
             [
-                "t3005"
+                "baeb6b955090ce0a"
             ]
-        ],
-        "z": "t3000"
+        ]
     },
     {
-        "id": "t3005",
+        "id": "baeb6b955090ce0a",
         "type": "debug",
         "name": "msg.file",
         "active": true,
@@ -121,11 +55,113 @@
         "tostatus": false,
         "complete": "file",
         "targetType": "msg",
-        "statusVal": "",
-        "statusType": "auto",
-        "x": 650,
-        "y": 140,
-        "wires": [],
-        "z": "t3000"
+        "x": 1000,
+        "y": 120,
+        "wires": []
+    },
+    {
+        "id": "a9b69c9863188468",
+        "type": "file-transfer",
+        "name": "Actions from msg.file",
+        "dynamic": true,
+        "action": "copy",
+        "source": "",
+        "sourceType": "str",
+        "destination": "",
+        "destinationType": "str",
+        "createDir": true,
+        "x": 740,
+        "y": 220,
+        "wires": [
+            [
+                "9d23a35dbacc7dcd"
+            ]
+        ]
+    },
+    {
+        "id": "9d23a35dbacc7dcd",
+        "type": "debug",
+        "name": "msg.file",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "file",
+        "targetType": "msg",
+        "x": 1000,
+        "y": 220,
+        "wires": []
+    },
+    {
+        "id": "fbe66cf4e828b1d1",
+        "type": "inject",
+        "name": "2. copy",
+        "props": [
+            {
+                "p": "file",
+                "v": "{\"action\":\"copy\",\"source\":\"./node-red-examples/file/transfer-3/source.txt\",\"destination\":\"./node-red-examples/file/transfer-3/copy.txt\",\"createDir\":true}",
+                "vt": "json"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "x": 160,
+        "y": 220,
+        "wires": [
+            [
+                "a9b69c9863188468"
+            ]
+        ]
+    },
+    {
+        "id": "c0c2eb64c105eff8",
+        "type": "inject",
+        "name": "3. move",
+        "props": [
+            {
+                "p": "file",
+                "v": "{\"action\":\"move\",\"source\":\"./node-red-examples/file/transfer-3/copy.txt\",\"destination\":\"./node-red-examples/file/transfer-3/archive/moved.txt\",\"createDir\":true}",
+                "vt": "json"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "x": 160,
+        "y": 300,
+        "wires": [
+            [
+                "a9b69c9863188468"
+            ]
+        ]
+    },
+    {
+        "id": "0ed32c8d65e68315",
+        "type": "inject",
+        "name": "4. delete",
+        "props": [
+            {
+                "p": "file",
+                "v": "{\"action\":\"delete\",\"source\":\"./node-red-examples/file/transfer-3/archive/moved.txt\"}",
+                "vt": "json"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "x": 160,
+        "y": 380,
+        "wires": [
+            [
+                "a9b69c9863188468"
+            ]
+        ]
     }
 ]
