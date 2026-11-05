@@ -28,6 +28,23 @@ function loadDefinitions(html) {
     return registered;
 }
 
+// Editor-only safety options added by the security fixes, with their saved defaults. The runtime
+// applies the same defaults to flows saved without them.
+const SAFETY_OPTIONS = {
+    'file-read': {
+        defaults: { baseDir: '', allowUnc: false, maxFileSize: 100 },
+        help: [/Base directory/, /Max file size/, /Allow Windows network paths/, /not sandboxed/],
+    },
+    'file-write': {
+        defaults: { baseDir: '', allowUnc: false },
+        help: [/Base directory/, /O_NOFOLLOW/, /Allow Windows network paths/, /not sandboxed/],
+    },
+    'file-transfer': {
+        defaults: { baseDir: '', allowUnc: false },
+        help: [/Base directory/, /PROTECTED_PATH/, /Allow Windows network paths/, /not sandboxed/],
+    },
+};
+
 describe('file editors', function () {
     for (const editor of EDITORS) {
         describe(editor.file, function () {
@@ -47,6 +64,35 @@ describe('file editors', function () {
                 );
                 assert.match(html, /class="faigle-node-editor"/);
             });
+
+            it('offers the safety options with their saved defaults, inputs and help', function () {
+                const { defaults, help } = SAFETY_OPTIONS[editor.type];
+                const definition = loadDefinitions(html).get(editor.type);
+                for (const [field, value] of Object.entries(defaults)) {
+                    assert.equal(definition.defaults[field].value, value, field);
+                    assert.match(html, new RegExp(`id="node-input-${field}"`), field);
+                }
+                const markdown = html.slice(html.indexOf('<script type="text/markdown"'));
+                for (const pattern of help) assert.match(markdown, pattern);
+            });
         });
     }
+});
+
+describe('file-read Max file size', function () {
+    const html = fs.readFileSync(path.join(__dirname, '../src/file-read.html'), 'utf8');
+
+    it('accepts only non-negative numbers of MiB', function () {
+        const validate = loadDefinitions(html).get('file-read').defaults.maxFileSize.validate;
+        for (const value of ['0', '0.5', '100', 2048]) {
+            assert.equal(validate.call({}, value), true, String(value));
+        }
+        for (const value of ['', '-1', 'abc']) {
+            assert.equal(validate.call({}, value), false, String(value));
+        }
+    });
+
+    it('has the same runtime default as the editor', function () {
+        assert.equal(require('../src/file-read.js').DEFAULT_MAX_FILE_SIZE_MIB, 100);
+    });
 });

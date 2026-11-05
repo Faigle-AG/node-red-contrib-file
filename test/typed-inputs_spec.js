@@ -89,8 +89,8 @@ function loadEditor(file, nodeType) {
     return { definition, inputs };
 }
 
-// The file nodes get their own `fs`: a facade with only the nine functions they use, as in
-// close_spec.js. Every facade call is checked against the active test fixture. With no fixture
+// The file nodes get their own `fs`: a facade with only the functions they use (and the read-only
+// `fs.constants`), as in close_spec.js; `promises.open` is fs.promises.open. Every facade call is checked against the active test fixture. With no fixture
 // (outside a test, or after a test's nodes are unloaded, as for a late continuation) it fails.
 // Within one, a call with any path outside the case root is recorded and rejected before the real
 // function runs, whether or not the test counts calls.
@@ -104,11 +104,26 @@ const FS_OPERATIONS = [
     'copyFile',
     'rename',
     'unlink',
+    'promises.open',
 ];
 let fixture = null;
-const nodeFs = Object.fromEntries(
-    FS_OPERATIONS.map((name) => [name, (...args) => facadeCall(name, args)]),
-);
+const nodeFs = { constants: fs.constants, promises: {} };
+for (const name of FS_OPERATIONS) setFunction(nodeFs, name, (...args) => facadeCall(name, args));
+
+// Reads or replaces the function `name` ('statSync', 'promises.open', ...) of an fs-like object.
+function getFunction(target, name) {
+    const [scope, key] = name.startsWith('promises.')
+        ? [target.promises, name.slice(9)]
+        : [target, name];
+    return scope[key];
+}
+
+function setFunction(target, name, fn) {
+    const [scope, key] = name.startsWith('promises.')
+        ? [target.promises, name.slice(9)]
+        : [target, name];
+    scope[key] = fn;
+}
 
 function facadeCall(name, args) {
     if (!fixture) throw new Error(`fs.${name} called outside an active test fixture`);
@@ -122,7 +137,7 @@ function facadeCall(name, args) {
         throw new Error(`fs.${name} outside the test root: ${rejected.join(', ')}`);
     }
     if (fixture.calls) fixture.calls.push(name);
-    return fs[name](...args);
+    return getFunction(fs, name)(...args);
 }
 
 // Confines the nodes' filesystem calls to root until endFixture(), which returns the outside
@@ -647,22 +662,25 @@ describe('typed inputs (Phase 2.9)', function () {
             real = {};
             spyCalls = {};
             for (const name of FS_OPERATIONS) {
-                real[name] = fs[name];
+                real[name] = getFunction(fs, name);
                 spyCalls[name] = 0;
-                fs[name] = () => (spyCalls[name] += 1);
+                setFunction(fs, name, () => (spyCalls[name] += 1));
             }
         });
 
         afterEach(function () {
             endFixture();
-            Object.assign(fs, real);
+            for (const [name, fn] of Object.entries(real)) setFunction(fs, name, fn);
         });
 
         it('with no active fixture, a node fs call fails and never reaches the real function', function () {
             for (const name of FS_OPERATIONS) {
                 const inside = path.join(root, 'x');
                 const args = twoPaths(name) ? [inside, path.join(root, 'y')] : [inside];
-                assert.throws(() => nodeFs[name](...args), /outside an active test fixture/);
+                assert.throws(
+                    () => getFunction(nodeFs, name)(...args),
+                    /outside an active test fixture/,
+                );
                 assert.equal(spyCalls[name], 0, name);
             }
         });
@@ -672,7 +690,10 @@ describe('typed inputs (Phase 2.9)', function () {
             for (const name of FS_OPERATIONS) {
                 for (const target of [otherCase, outsidePath]) {
                     const args = twoPaths(name) ? [target, path.join(root, 'y')] : [target];
-                    assert.throws(() => nodeFs[name](...args), /outside the test root/);
+                    assert.throws(
+                        () => getFunction(nodeFs, name)(...args),
+                        /outside the test root/,
+                    );
                 }
                 assert.equal(spyCalls[name], 0, name);
             }

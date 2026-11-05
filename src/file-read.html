@@ -32,6 +32,15 @@
                 },
             },
             sourceType: { value: 'str' },
+            baseDir: { value: '' },
+            allowUnc: { value: false },
+            maxFileSize: {
+                value: 100,
+                validate: function (v) {
+                    var n = Number(v);
+                    return String(v).trim() !== '' && isFinite(n) && n >= 0;
+                },
+            },
         },
         inputs: 1,
         outputs: 1,
@@ -130,6 +139,48 @@
             </div>
         </fieldset>
 
+        <fieldset class="node-red-fieldset">
+            <legend>Limits and access</legend>
+
+            <div class="form-row">
+                <label for="node-input-baseDir">
+                    <i class="fa fa-lock"></i>
+                    Base directory
+                </label>
+                <input
+                    type="text"
+                    id="node-input-baseDir"
+                    placeholder="Empty: any path the Node-RED user can access"
+                />
+            </div>
+
+            <div class="form-tips" id="file-read-path-warning">
+                <b>Warning:</b>
+                With
+                <b>Load from msg.file</b>
+                enabled, or a Source path typed msg or JSONata, the message can read any file the
+                Node-RED user can access, such as flows_cred.json or SSH keys. Set
+                <b>Base directory</b>
+                to keep every path inside one folder.
+            </div>
+
+            <div class="form-row">
+                <label for="node-input-maxFileSize">
+                    <i class="fa fa-balance-scale"></i>
+                    Max file size (MiB)
+                </label>
+                <input type="number" id="node-input-maxFileSize" min="0" step="any" />
+            </div>
+
+            <div class="form-row flex-checkbox-row">
+                <input type="checkbox" id="node-input-allowUnc" />
+                <label for="node-input-allowUnc">
+                    <i class="fa fa-globe"></i>
+                    Allow Windows network paths (\\server\share)
+                </label>
+            </div>
+        </fieldset>
+
         <div class="form-row">
             <label for="node-input-target">
                 <i class="fa fa-arrow-right"></i>
@@ -162,6 +213,19 @@ A node to read a file, check its existence, or retrieve its statistics.
 
 - **Target** _msg | flow | global_ \
       The target property where the complete file object (including path metadata, file content, existence status, and statistics) will be stored.
+
+- **Base directory** _string_ \
+  Optional. When set, relative paths are resolved against it and every path must stay inside it, also after symbolic links are resolved. Paths outside fail with `PATH_OUTSIDE_BASE` before anything is touched. Empty means no restriction.
+
+- **Max file size (MiB)** _number_ \
+  Default `100`. **Read** fails with `FILE_TOO_LARGE` for a larger file, before it is read; the limit also holds when the file grows while it is read. `0` means no limit.
+
+- **Allow Windows network paths** _boolean_ \
+  Windows only. UNC paths (`\\server\share`) are refused with `UNC_PATH_NOT_ALLOWED` unless this is enabled. Device paths (`\\?\`, `\\.\`, `NUL`, `COM1`, …) are always refused.
+
+> **Warning:** With **Load from msg.file**, or a Source path typed `msg` or JSONata, the message can read any file the Node-RED user can access. Paths are not sandboxed unless **Base directory** is set; never pass untrusted paths without it.
+
+**Read** refuses FIFOs, sockets and devices (`NOT_REGULAR_FILE`) without opening them when they are named by msg: in dynamic mode, by a path typed `msg`, `flow`, `global` or JSONata, or anywhere inside a **Base directory**. At a path typed as a string or `env` (author configuration) they work as before, e.g. a static `/dev/null`, `/dev/stdout` or a FIFO with a reader; **Max file size** still applies. Reads are asynchronous, so a small file can be output before a large one received earlier. Without a **Base directory**, a symbolic link is followed to its target.
 
 ---
 
@@ -213,6 +277,9 @@ A node to read a file, check its existence, or retrieve its statistics.
 Failures go to Catch nodes as `msg.error`, with `msg.error.code` when available; nothing is sent on the output.
 
 - `ACTION_MISSING`, `SOURCE_PATH_MISSING`, `INVALID_PATH`: incomplete or invalid request. The status shows the message.
+- `FILE_TOO_LARGE`: the file is larger than **Max file size**; `NOT_REGULAR_FILE`: a FIFO, socket or device.
+- `PATH_OUTSIDE_BASE`, `BASE_DIR_INVALID`: a path leaves the **Base directory**, or the base directory does not exist.
+- `UNC_PATH_NOT_ALLOWED`, `DEVICE_PATH_NOT_ALLOWED`: Windows network or device path.
 - Native filesystem codes, for example `ENOENT` when **Read** or **Get Stat** targets a missing file. **Check Exists** returns `false` instead of failing.
 
 ### Example

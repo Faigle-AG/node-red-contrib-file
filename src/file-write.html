@@ -50,6 +50,8 @@
             },
             dataType: { value: 'msg' },
             createDir: { value: true },
+            baseDir: { value: '' },
+            allowUnc: { value: false },
         },
         inputs: 1,
         outputs: 1,
@@ -165,6 +167,40 @@
                 </label>
             </div>
         </fieldset>
+
+        <fieldset class="node-red-fieldset">
+            <legend>Limits and access</legend>
+
+            <div class="form-row">
+                <label for="node-input-baseDir">
+                    <i class="fa fa-lock"></i>
+                    Base directory
+                </label>
+                <input
+                    type="text"
+                    id="node-input-baseDir"
+                    placeholder="Empty: any path the Node-RED user can access"
+                />
+            </div>
+
+            <div class="form-tips" id="file-write-path-warning">
+                <b>Warning:</b>
+                With
+                <b>Load from msg.file</b>
+                enabled, or a Destination path typed msg or JSONata, the message can overwrite any
+                file the Node-RED user can write, such as settings.js. Set
+                <b>Base directory</b>
+                to keep every path inside one folder.
+            </div>
+
+            <div class="form-row flex-checkbox-row">
+                <input type="checkbox" id="node-input-allowUnc" />
+                <label for="node-input-allowUnc">
+                    <i class="fa fa-globe"></i>
+                    Allow Windows network paths (\\server\share)
+                </label>
+            </div>
+        </fieldset>
     </div>
 </script>
 
@@ -189,6 +225,17 @@ A node to write or append data to a file on the file system.
 
 - **Create target directory** _boolean_ \
   If enabled, the node will automatically create the target directory structure if it does not already exist.
+
+- **Base directory** _string_ \
+  Optional. When set, relative paths are resolved against it and every path must stay inside it, also after symbolic links are resolved. Paths outside fail with `PATH_OUTSIDE_BASE` before anything is touched. Empty means no restriction.
+  Inside the base directory, a symbolic link as the file itself is refused (`SYMLINK_NOT_ALLOWED`) and the file is opened with `O_NOFOLLOW`, so a planted link cannot redirect the write.
+
+- **Allow Windows network paths** _boolean_ \
+  Windows only. UNC paths (`\\server\share`) are refused with `UNC_PATH_NOT_ALLOWED` unless this is enabled. Device paths (`\\?\`, `\\.\`, `NUL`, `COM1`, …) are always refused.
+
+> **Warning:** With **Load from msg.file**, or a Destination path typed `msg` or JSONata, the message can write to any file the Node-RED user can access. Paths are not sandboxed unless **Base directory** is set; never pass untrusted paths without it. Without a base directory, a symbolic link at the destination is followed and its target is overwritten.
+
+FIFOs, sockets and devices are refused as targets (`NOT_REGULAR_FILE`) when they are named by msg: in dynamic mode, by a path typed `msg`, `flow`, `global` or JSONata, or anywhere inside a **Base directory**. At a path typed as a string or `env` (author configuration) they work as before, e.g. a static `/dev/null`, `/dev/stdout` or a FIFO with a reader.
 
 ---
 
@@ -235,6 +282,9 @@ Failures go to Catch nodes as `msg.error`, with `msg.error.code` when available;
 
 - `TARGET_PATH_MISSING`, `ACTION_MISSING`, `INVALID_ACTION`: incomplete or invalid request. The action is checked before any folder is created.
 - `DATA_MISSING`: `msg.file.data` is undefined in dynamic mode, or the configured `msg` data path has a missing parent (for example no `msg.file`).
+- `SYMLINK_NOT_ALLOWED`: the target is a symbolic link inside the **Base directory**; `NOT_REGULAR_FILE`: a FIFO, socket or device.
+- `PATH_OUTSIDE_BASE`, `BASE_DIR_INVALID`: a path leaves the **Base directory**, or the base directory does not exist.
+- `UNC_PATH_NOT_ALLOWED`, `DEVICE_PATH_NOT_ALLOWED`: Windows network or device path.
 - Native filesystem codes, for example `ENOENT` when the folder is missing and `createDir` is off.
 
 ### Example

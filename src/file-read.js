@@ -5,10 +5,16 @@ const TYPES = {
     target: ['msg', 'flow', 'global'],
 };
 
+// Default for "Max file size", in MiB (SEC-FILE-02).
+const DEFAULT_MAX_FILE_SIZE_MIB = 100;
+// Bytes requested per read call.
+const READ_CHUNK = 1024 * 1024;
+
 module.exports = function (RED) {
     const fs = require('fs');
     const path = require('path');
     const { extendNode } = require('@faigle/node-red-runtime-utils')(RED);
+    const guard = require('./lib/path-guard');
 
     // Codes added to previously uncoded errors keep their message as status text,
     // so Status-node consumers see the same text as before.
@@ -29,6 +35,10 @@ module.exports = function (RED) {
         this.sourceType = config.sourceType || 'str';
         this.target = config.target || 'file';
         this.targetType = config.targetType || 'msg';
+        // Editor-only safety settings; msg cannot change them.
+        this.baseDir = guard.resolveBase(config.baseDir);
+        this.maxFileSize = guard.parseMebibytes(config.maxFileSize, DEFAULT_MAX_FILE_SIZE_MIB);
+        this.allowUnc = config.allowUnc === true;
 
         var node = this;
         extendNode(node);
@@ -39,6 +49,57 @@ module.exports = function (RED) {
         node.on('close', function () {
             closing = true;
         });
+
+        function tooLarge(filename) {
+            const mib = +(node.maxFileSize / 1048576).toFixed(3);
+            return createError(
+                `${filename} is larger than Max file size (${mib} MiB)`,
+                'FILE_TOO_LARGE',
+            );
+        }
+
+        function assertReadable(stats, filename, allowSpecial) {
+            if (!allowSpecial) guard.assertNotSpecial(stats, filename);
+            if (node.maxFileSize && stats.isFile() && stats.size > node.maxFileSize) {
+                throw tooLarge(filename);
+            }
+        }
+
+        // Reads a file asynchronously with the size cap (SEC-FILE-02). stat never opens the file,
+        // so a FIFO, socket or device named by msg (or context, JSONata, or any path inside a base
+        // directory) is refused without blocking. At an author-typed string/env path one is read
+        // as before: opened blocking, so a FIFO waits for its writer, with the cap still applied.
+        // A regular file is opened non-blocking and checked again through its handle, in case it
+        // was replaced meanwhile; inside a base directory the handle must be the checked file. The
+        // cap is enforced while reading, in case the file grows.
+        async function readFileCapped(filename, allowSpecial) {
+            const before = fs.statSync(filename);
+            assertReadable(before, filename, allowSpecial);
+            const nonBlocking = guard.isSpecialFile(before) ? 0 : fs.constants.O_NONBLOCK || 0;
+            const handle = await fs.promises.open(filename, fs.constants.O_RDONLY | nonBlocking);
+            try {
+                const stats = await handle.stat();
+                assertReadable(stats, filename, allowSpecial);
+                if (node.baseDir) await guard.assertHandleInBase(fs, node.baseDir, filename, stats);
+                const limit = node.maxFileSize;
+                const chunks = [];
+                let total = 0;
+                for (;;) {
+                    let want = Math.min(READ_CHUNK, Math.max(65536, stats.size - total + 1));
+                    if (limit) want = Math.min(want, limit + 1 - total);
+                    const buffer = Buffer.allocUnsafe(want);
+                    const { bytesRead } = await handle.read(buffer, 0, want, null);
+                    if (bytesRead === 0) break;
+                    chunks.push(bytesRead === want ? buffer : buffer.subarray(0, bytesRead));
+                    total += bytesRead;
+                    if (limit && total > limit) throw tooLarge(filename);
+                    if (closing) break;
+                }
+                return Buffer.concat(chunks, total);
+            } finally {
+                await handle.close();
+            }
+        }
 
         node.on('input', async function (msg, send, done) {
             const finishClosed = () => {
@@ -105,7 +166,14 @@ module.exports = function (RED) {
                 if (typeof sourcePathRaw !== 'string')
                     throw createError('Source path must resolve to a string', 'INVALID_PATH');
 
-                const filename = path.normalize(sourcePathRaw);
+                // Windows network/device paths are refused; with a base directory the path is
+                // resolved against it and must stay inside it, also after symlinks are resolved.
+                const filename = guard.preparePath(sourcePathRaw, {
+                    base: node.baseDir,
+                    allowUnc: node.allowUnc,
+                });
+                if (node.baseDir) await guard.assertRealInBase(fs, node.baseDir, filename);
+                if (closing) return finishClosed();
                 const parsed = path.parse(filename);
 
                 var file = {
@@ -119,7 +187,11 @@ module.exports = function (RED) {
 
                 let acts = [];
                 if (runRead) {
-                    file.data = fs.readFileSync(filename);
+                    file.data = await readFileCapped(
+                        filename,
+                        guard.isAuthorPath(node, node.sourceType),
+                    );
+                    if (closing) return finishClosed();
                     acts.push('Read');
                 }
 
@@ -163,3 +235,4 @@ module.exports = function (RED) {
 };
 
 module.exports.TYPES = TYPES;
+module.exports.DEFAULT_MAX_FILE_SIZE_MIB = DEFAULT_MAX_FILE_SIZE_MIB;

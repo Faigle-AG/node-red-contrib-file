@@ -20,9 +20,9 @@ function deferred() {
 // Lets awaited continuations, fs callbacks and the helper's nextTick call events run.
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 
-// The file nodes get their own `fs`: a facade with only the nine functions they use. Their
-// filesystem calls are confined and held through it, while mocha, the test helper and Node keep
-// the real fs.
+// The file nodes get their own `fs`: a facade with only the functions they use (and the read-only
+// `fs.constants`). Their filesystem calls are confined and held through it, while mocha, the test
+// helper and Node keep the real fs. `promises.open` is fs.promises.open.
 const FS_OPERATIONS = [
     'readFileSync',
     'existsSync',
@@ -33,15 +33,30 @@ const FS_OPERATIONS = [
     'copyFile',
     'rename',
     'unlink',
+    'promises.open',
 ];
 const CALLBACK_OPERATIONS = new Set(['appendFile', 'writeFile', 'copyFile', 'rename', 'unlink']);
 // Every facade call is checked against the active test fixture. With no fixture (outside a test,
 // or after a test's nodes are unloaded) it fails. Within one, a call with any path outside the
 // test root is recorded and rejected before the real function runs, whatever mode is on.
 let fixture = null;
-const nodeFs = Object.fromEntries(
-    FS_OPERATIONS.map((name) => [name, (...args) => facadeCall(name, args)]),
-);
+const nodeFs = { constants: fs.constants, promises: {} };
+for (const name of FS_OPERATIONS) setFunction(nodeFs, name, (...args) => facadeCall(name, args));
+
+// Reads or replaces the function `name` ('statSync', 'promises.open', ...) of an fs-like object.
+function getFunction(target, name) {
+    const [scope, key] = name.startsWith('promises.')
+        ? [target.promises, name.slice(9)]
+        : [target, name];
+    return scope[key];
+}
+
+function setFunction(target, name, fn) {
+    const [scope, key] = name.startsWith('promises.')
+        ? [target.promises, name.slice(9)]
+        : [target, name];
+    scope[key] = fn;
+}
 
 function facadeCall(name, args) {
     if (!fixture) throw new Error(`fs.${name} called outside an active test fixture`);
@@ -54,7 +69,7 @@ function facadeCall(name, args) {
         fixture.outside.push(`${name} ${rejected.join(' ')}`);
         throw new Error(`fs.${name} outside the test root: ${rejected.join(', ')}`);
     }
-    return fixture.mode ? fixture.mode(name, args) : fs[name](...args);
+    return fixture.mode ? fixture.mode(name, args) : getFunction(fs, name)(...args);
 }
 
 // Confines the nodes' filesystem calls to root until endFixture(), which returns the outside
@@ -112,7 +127,7 @@ function instrumentFs({ hold = false, exdev = false } = {}) {
                 release.promise.then((error) => callback(...(error ? [error] : result)));
             });
         }
-        return fs[name](...args);
+        return getFunction(fs, name)(...args);
     };
     return { calls, held };
 }
@@ -551,8 +566,9 @@ describe('close during in-flight work (2.8)', function () {
             fsCalls = instrumentFs({ exdev: true });
             n1.receive({});
             await settle();
+            // existsSync and statSync are read-only checks (createDir, SEC-FILE-04).
             assert.deepEqual(
-                fsCalls.calls.filter((name) => name !== 'existsSync'),
+                fsCalls.calls.filter((name) => name !== 'existsSync' && name !== 'statSync'),
                 ['rename', 'copyFile', 'unlink'],
             );
             assert.equal(fs.existsSync(source), false);
@@ -578,21 +594,21 @@ describe('fs facade (fixture controls)', function () {
         real = {};
         spyCalls = {};
         for (const name of FS_OPERATIONS) {
-            real[name] = fs[name];
+            real[name] = getFunction(fs, name);
             spyCalls[name] = 0;
-            fs[name] = () => (spyCalls[name] += 1);
+            setFunction(fs, name, () => (spyCalls[name] += 1));
         }
     });
 
     afterEach(function () {
         endFixture();
-        Object.assign(fs, real);
+        for (const [name, fn] of Object.entries(real)) setFunction(fs, name, fn);
     });
 
     it('with no active fixture, a node fs call fails and never reaches the real function', function () {
         for (const name of FS_OPERATIONS) {
             assert.throws(
-                () => nodeFs[name](...argsFor(name, path.join(root, 'x'))),
+                () => getFunction(nodeFs, name)(...argsFor(name, path.join(root, 'x'))),
                 /outside an active test fixture/,
             );
             assert.equal(spyCalls[name], 0, name);
@@ -603,7 +619,7 @@ describe('fs facade (fixture controls)', function () {
         startFixture(root);
         for (const name of FS_OPERATIONS) {
             assert.throws(
-                () => nodeFs[name](...argsFor(name, outsidePath)),
+                () => getFunction(nodeFs, name)(...argsFor(name, outsidePath)),
                 /outside the test root/,
             );
             assert.equal(spyCalls[name], 0, name);

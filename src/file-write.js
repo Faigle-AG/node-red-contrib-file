@@ -9,6 +9,7 @@ module.exports = function (RED) {
     const fs = require('fs');
     const path = require('path');
     const { extendNode } = require('@faigle/node-red-runtime-utils')(RED);
+    const guard = require('./lib/path-guard');
 
     function createError(message, code) {
         const err = new Error(message);
@@ -26,6 +27,9 @@ module.exports = function (RED) {
         this.data = config.data || 'file.data';
         this.dataType = config.dataType || 'msg';
         this.createDir = config.createDir;
+        // Editor-only safety settings; msg cannot change them.
+        this.baseDir = guard.resolveBase(config.baseDir);
+        this.allowUnc = config.allowUnc === true;
 
         var node = this;
         extendNode(node);
@@ -121,13 +125,44 @@ module.exports = function (RED) {
                 if (currentAction !== 'write' && currentAction !== 'append')
                     throw createError(`Unknown action type: ${currentAction}`, 'INVALID_ACTION');
 
-                const targetPath = path.normalize(targetPathRaw);
+                // Windows network/device paths are refused; with a base directory the path is
+                // resolved against it and must stay inside it, without following a symlink at the
+                // file itself or escaping through a symlinked parent (SEC-FILE-01, -03).
+                let targetPath;
+                try {
+                    targetPath = guard.preparePath(targetPathRaw, {
+                        base: node.baseDir,
+                        allowUnc: node.allowUnc,
+                    });
+                    if (node.baseDir) await guard.assertEntryInBase(fs, node.baseDir, targetPath);
+                } catch (err) {
+                    if (err.code === 'ERR_INVALID_ARG_TYPE') throw err;
+                    return handleError(err);
+                }
+                if (closing) return finishClosed();
                 const parsed = path.parse(targetPath);
 
                 if (createDir) {
                     const destDir = path.dirname(targetPath);
                     if (!fs.existsSync(destDir)) fs.mkdirSync(destDir, { recursive: true });
                 }
+
+                // A FIFO, socket or device would hold a threadpool thread while it is opened for
+                // writing (SEC-FILE-04). One named by msg (or context, JSONata, or any path inside a
+                // base directory) is refused; at an author-typed string/env path it is opened as
+                // before (blocking, e.g. a static /dev/stdout or a FIFO with a reader). Other files
+                // are opened non-blocking, in case one is replaced by a FIFO after this check.
+                const special = guard.specialFileAt(fs, targetPath);
+                if (special && !guard.isAuthorPath(node, node.targetType))
+                    return handleError(guard.notRegularFile(targetPath));
+                const { O_WRONLY, O_CREAT, O_TRUNC, O_APPEND, O_NONBLOCK, O_NOFOLLOW } =
+                    fs.constants;
+                const flags =
+                    O_WRONLY |
+                    O_CREAT |
+                    (currentAction === 'append' ? O_APPEND : O_TRUNC) |
+                    (special ? 0 : O_NONBLOCK || 0) |
+                    (node.baseDir ? O_NOFOLLOW || 0 : 0);
 
                 let dataBuffer = fileData;
                 if (typeof fileData === 'object' && !Buffer.isBuffer(fileData))
@@ -144,7 +179,7 @@ module.exports = function (RED) {
 
                 switch (currentAction) {
                     case 'append':
-                        fs.appendFile(targetPath, dataBuffer, (err) => {
+                        fs.appendFile(targetPath, dataBuffer, { flag: flags }, (err) => {
                             if (err) return handleError(err);
                             msg.file = { ...msg.file, ...file };
                             finishAction(`Appended ${file.base}`);
@@ -152,7 +187,7 @@ module.exports = function (RED) {
                         break;
 
                     case 'write':
-                        fs.writeFile(targetPath, dataBuffer, (err) => {
+                        fs.writeFile(targetPath, dataBuffer, { flag: flags }, (err) => {
                             if (err) return handleError(err);
                             msg.file = { ...msg.file, ...file };
                             finishAction(`Wrote ${file.base}`);

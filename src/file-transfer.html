@@ -56,6 +56,8 @@
             },
             destinationType: { value: 'str' },
             createDir: { value: true },
+            baseDir: { value: '' },
+            allowUnc: { value: false },
         },
         inputs: 1,
         outputs: 1,
@@ -193,6 +195,40 @@
                 </label>
             </div>
         </fieldset>
+
+        <fieldset class="node-red-fieldset">
+            <legend>Limits and access</legend>
+
+            <div class="form-row">
+                <label for="node-input-baseDir">
+                    <i class="fa fa-lock"></i>
+                    Base directory
+                </label>
+                <input
+                    type="text"
+                    id="node-input-baseDir"
+                    placeholder="Empty: any path the Node-RED user can access"
+                />
+            </div>
+
+            <div class="form-tips" id="file-transfer-path-warning">
+                <b>Warning:</b>
+                With
+                <b>Load from msg.file</b>
+                enabled, or a path typed msg or JSONata, the message can copy, move or delete any
+                file the Node-RED user can access. Set
+                <b>Base directory</b>
+                to keep source and destination inside one folder.
+            </div>
+
+            <div class="form-row flex-checkbox-row">
+                <input type="checkbox" id="node-input-allowUnc" />
+                <label for="node-input-allowUnc">
+                    <i class="fa fa-globe"></i>
+                    Allow Windows network paths (\\server\share)
+                </label>
+            </div>
+        </fieldset>
     </div>
 </script>
 
@@ -217,6 +253,17 @@ A node to move, rename, copy, or delete a file on the file system.
 
 - **Create target directory** _boolean_ \
   If enabled, the node will automatically create the destination directory structure if it does not already exist. _(Hidden if action is set to Delete)._
+
+- **Base directory** _string_ \
+  Optional. When set, relative paths are resolved against it and every path must stay inside it, also after symbolic links are resolved. Paths outside fail with `PATH_OUTSIDE_BASE` before anything is touched. Empty means no restriction.
+  Inside the base directory, a symbolic link as the destination is refused (`SYMLINK_NOT_ALLOWED`) and a copy opens it with `O_NOFOLLOW`. Deleting a link removes the link only.
+
+- **Allow Windows network paths** _boolean_ \
+  Windows only. UNC paths (`\\server\share`) are refused with `UNC_PATH_NOT_ALLOWED` unless this is enabled. Device paths (`\\?\`, `\\.\`, `NUL`, `COM1`, …) are always refused.
+
+> **Warning:** With **Load from msg.file**, or a path typed `msg` or JSONata, the message can copy, move or delete any file the Node-RED user can access. Paths are not sandboxed unless **Base directory** is set; never pass untrusted paths without it. Without a base directory, a copy follows a symbolic link at the destination and overwrites its target.
+
+A copy, and the copy step of a cross-device move, refuse FIFOs, sockets and devices (`NOT_REGULAR_FILE`) as source or destination when they are named by msg: in dynamic mode, by a path typed `msg`, `flow`, `global` or JSONata, or anywhere inside a **Base directory**. At a path typed as a string or `env` (author configuration) they work as before, e.g. a static `/dev/null`, `/dev/stdout` or a FIFO with a reader. A move refuses the filesystem root, the home directory, the working directory, the Node-RED user directory and any directory that contains one of them (`PROTECTED_PATH`).
 
 ---
 
@@ -271,6 +318,9 @@ A node to move, rename, copy, or delete a file on the file system.
 Failures go to Catch nodes as `msg.error`, with `msg.error.code` when available; nothing is sent on the output.
 
 - `ACTION_MISSING`, `SOURCE_PATH_MISSING`, `DESTINATION_PATH_MISSING` (copy/move), `INVALID_ACTION`: incomplete or invalid request. The action is checked before any folder is created.
+- `SYMLINK_NOT_ALLOWED`: the destination is a symbolic link inside the **Base directory**; `NOT_REGULAR_FILE`: a FIFO, socket or device; `PROTECTED_PATH`: see above.
+- `PATH_OUTSIDE_BASE`, `BASE_DIR_INVALID`: a path leaves the **Base directory**, or the base directory does not exist.
+- `UNC_PATH_NOT_ALLOWED`, `DEVICE_PATH_NOT_ALLOWED`: Windows network or device path.
 - Native filesystem codes, for example `ENOENT` for a missing source, including **delete** of a missing file.
 
 When source and destination are the same, the message passes through unchanged.

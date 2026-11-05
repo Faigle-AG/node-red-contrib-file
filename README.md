@@ -40,6 +40,8 @@ return msg;
 
 With the default **Output To: msg.file**, `read` returns `msg.file.data`, `exists` returns `msg.file.exists`, and `stat` returns `msg.file.stats`. A custom output property receives the whole result object instead.
 
+`read` checks the file with `stat` first and refuses FIFOs, sockets and devices (`NOT_REGULAR_FILE`) without opening them when the path comes from msg: dynamic mode, a Source typed `msg`, `flow`, `global` or JSONata, or any path inside a **Base directory**. At a Source typed as a string or `env`, they are read as before (a FIFO waits for its writer). It then reads asynchronously, up to **Max file size** (default 100 MiB, `0` = no limit); a larger file fails with `FILE_TOO_LARGE` before it is read, and the limit also holds when the file grows while it is read.
+
 ---
 
 ### file-write
@@ -66,6 +68,8 @@ return msg;
 
 Objects passed as data are serialized with `JSON.stringify()`.
 
+A FIFO, socket or device as target is refused (`NOT_REGULAR_FILE`) when the path comes from msg (dynamic mode, a Destination typed `msg`, `flow`, `global` or JSONata, or inside a **Base directory**); at a string or `env` path it is written as before, so a static `/dev/null`, `/dev/stdout` or FIFO with a reader keeps working. Other targets are opened non-blocking. Without a **Base directory**, a symbolic link at the target is followed and its target is overwritten or appended to; with one, a symlink as the target is refused (`SYMLINK_NOT_ALLOWED`) and the file is opened with `O_NOFOLLOW` where the platform supports it.
+
 ---
 
 ### file-transfer
@@ -79,6 +83,8 @@ Supported actions:
 - `delete`
 
 For move and copy operations, the destination path must include the target filename. The node can create the destination directory automatically when enabled.
+
+A copy, and the copy step of a cross-device move, refuse FIFOs, sockets and devices as source or destination (`NOT_REGULAR_FILE`) when that path comes from msg (as for file-write); string or `env` paths work as before. A move refuses the filesystem or drive root, the home directory, the working directory, the Node-RED user directory and every directory that contains one of them (`PROTECTED_PATH`). Without a **Base directory**, a copy follows a symbolic link at the destination; with one, a symlink as destination is refused and the copy opens it with `O_NOFOLLOW`. Delete and move act on a link itself, not its target.
 
 Dynamic copy example:
 
@@ -100,6 +106,18 @@ msg.file = {
 };
 return msg;
 ```
+
+### Limits and access (all nodes)
+
+These editor options also apply with **Load from msg.file**; msg cannot change them.
+
+| Option                                       | Nodes     | Default | Effect                                                                                                                                                                                                                                                                                                                                            |
+| -------------------------------------------- | --------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Base directory** (`baseDir`)               | all       | empty   | Empty: no restriction. Set: relative paths resolve against it, and every path must stay inside it, lexically and after `realpath` (of the file for reads, of its parent folder for writes, copies, moves and deletes). Anything else fails with `PATH_OUTSIDE_BASE` before it is touched; a missing base directory fails with `BASE_DIR_INVALID`. |
+| **Max file size (MiB)** (`maxFileSize`)      | file-read | 100     | `read` fails with `FILE_TOO_LARGE` above this size. `0` means no limit.                                                                                                                                                                                                                                                                           |
+| **Allow Windows network paths** (`allowUnc`) | all       | off     | Windows only: UNC paths (`\\server\share`, `//server/share`) fail with `UNC_PATH_NOT_ALLOWED` unless enabled. Device paths (`\\?\`, `\\.\`, `NUL`, `COM1`, …) always fail with `DEVICE_PATH_NOT_ALLOWED`.                                                                                                                                         |
+
+> **Warning:** Without a **Base directory**, **Load from msg.file**, or a path typed `msg` or JSONata, lets the message read, write, copy, move or delete any file the Node-RED user can access, for example `flows_cred.json`, `settings.js` or `~/.ssh/authorized_keys`. Set **Base directory** on every node that receives paths from untrusted data.
 
 ## Visual testing
 
@@ -206,16 +224,41 @@ Errors go to Node-RED's error/Catch mechanism rather than the normal output. The
 | Unsupported file-read output type                           | Uncoded `Unsupported target property type: ...` error before reading the file                                                                                                                               |
 | Typed output/context failure                                | Error; a storage operation may already have happened                                                                                                                                                        |
 
-Paths use the host operating system's `path.normalize`. Relative paths, absolute paths and dot segments are allowed; significant spaces are not trimmed. **This is not a filesystem sandbox.** Validate untrusted paths in the flow, restrict the runtime account's permissions, and avoid directing writable input at sensitive files.
+Paths use the host operating system's `path.normalize`. Relative paths, absolute paths and dot segments are allowed; significant spaces are not trimmed. **Without a Base directory this is not a filesystem sandbox.** Set **Base directory** for untrusted paths, restrict the runtime account's permissions, and avoid directing writable input at sensitive files. Inside a base directory, symlinks that lead out of it are refused; a race in which someone swaps a checked parent folder or a read source for a symlink between the check and the operation is not prevented, so do not give untrusted parties write access to the base directory itself.
+
+| Condition                                                  | Result                                              |
+| ---------------------------------------------------------- | --------------------------------------------------- |
+| Path outside the **Base directory** (also via symlink)     | `PATH_OUTSIDE_BASE`; nothing is touched             |
+| **Base directory** missing or unreadable                   | `BASE_DIR_INVALID`                                  |
+| Write/copy/move destination is a symlink inside a base dir | `SYMLINK_NOT_ALLOWED`                               |
+| FIFO, socket or device named by msg (read, write, copy)    | `NOT_REGULAR_FILE`; the file is not opened          |
+| File larger than **Max file size**                         | `FILE_TOO_LARGE`; the file is not read (or stopped) |
+| Move of a protected directory                              | `PROTECTED_PATH`                                    |
+| Windows UNC / device path                                  | `UNC_PATH_NOT_ALLOWED` / `DEVICE_PATH_NOT_ALLOWED`  |
+
+file-write and file-transfer show the error code as status text for these refusals; file-read shows the message.
 
 Writes, appends, copies and cross-device moves are not transactional. A failed operation may have changed the destination; inspect it before retrying. Cross-device move falls back to copy followed by source deletion. Do not assume an error means nothing was written, or automatically retry an append. The nodes do not coordinate concurrent writers.
 
 ### Shutdown
 
-When a node closes while resolving configured paths or data, it starts no filesystem operation after those reads settle. File-read also checks before starting its configured output write. Late continuations normally finish the input quietly, without a new output message, status update or error report. A blocked cross-device move fallback reports an error instead, as described below.
+When a node closes while resolving configured paths or data, it starts no filesystem operation after those reads settle. File-read also checks before starting its configured output write, and a read in progress stops at its next chunk. Late continuations normally finish the input quietly, without a new output message, status update or error report. A blocked cross-device move fallback reports an error instead, as described below.
 
 Already-started filesystem and context operations are not cancelled or rolled back. A write, append, copy, deletion or context update may still take effect after close even though no normal result is forwarded. Do not infer from silence that an operation did not happen, or automatically retry a write or append.
 
 **Cross-device file move:** the `EXDEV` fallback copies the file and then deletes its source. If close is observed before starting the copy, or when the copy callback arrives before source deletion has started, the node stops the fallback and reports `NODE_CLOSING` without a status update. If that copy callback reports a filesystem error, its original error is reported instead. Source deletion does not start after this stop, but the copy may already have created, overwritten or partially changed the destination.
 
 If source deletion had already started when close occurred, it cannot be undone; its late callback follows the ordinary quiet-completion behavior. The source-preservation guarantee applies only when deletion has not started. Inspect both paths before retrying a cross-device move; shutdown is not a transactional rollback.
+
+## Security changes
+
+Behavior changes from the 2026-11-04 security fixes, each with a migration hint:
+
+- **file-read limits reads to Max file size (default 100 MiB)** and fails with `FILE_TOO_LARGE`. Migration: raise **Max file size** for larger files, or set `0` for no limit.
+- **FIFOs, sockets and devices named by msg are refused** (`NOT_REGULAR_FILE`) as read sources, write and append targets, and copy sources or destinations, including the copy step of a cross-device move. "Named by msg" means dynamic mode, a path typed `msg`, `flow`, `global` or JSONata, or any path inside a **Base directory**. Paths typed as a string or `env` keep the old behavior. Migration: type such paths as a string or `env`, or read pipes and devices with a dedicated node.
+- **file-read reads asynchronously** instead of with `readFileSync`; data and errors are unchanged, but a small file can now be output before a large one that arrived earlier (before, outputs kept the input order). Migration: when the order matters, serialize the messages (for example one at a time with a delay node in rate-limit mode, or a queue), or sort downstream.
+- **Inside a Base directory, a read or copy source must still be the checked file when it is opened** (`PATH_OUTSIDE_BASE` otherwise). Migration: none.
+- **Writes and appends use numeric open flags with `O_NONBLOCK`**; regular files behave as before. Migration: none.
+- **file-transfer refuses to move protected directories** (filesystem root, home, working directory, Node-RED user directory and their parents) with `PROTECTED_PATH`. Migration: move a subdirectory instead.
+- **Windows UNC paths are refused** by default (`UNC_PATH_NOT_ALLOWED`) and device paths always (`DEVICE_PATH_NOT_ALLOWED`). Migration: enable **Allow Windows network paths** on nodes that use `\\server\share`; use drive paths instead of `\\?\` paths.
+- **New optional Base directory.** Migration: none; empty keeps the old behavior. Set it on every node that receives paths from untrusted data. With it, paths in `msg.file` output are absolute, and symlinks as write destinations are refused.
