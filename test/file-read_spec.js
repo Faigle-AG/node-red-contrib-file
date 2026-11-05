@@ -1,218 +1,191 @@
-const fs = require('fs');
-const path = require('path');
-const should = require('should');
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const helper = require('node-red-node-test-helper');
 const fileReadNode = require('../src/file-read.js');
+const catchNode = require('@node-red/nodes/core/common/25-catch.js');
+const { trigger, lastStatusText } = require('./helpers/harness');
 
 helper.init(require.resolve('node-red'));
 
-const DATA_DIR = path.join(__dirname, 'data');
-const INPUT_FILE = path.join(DATA_DIR, 'file-in');
-const INPUT_TEXT = 'DO NOT CHANGE THIS TEXT! IT IS CHECKED IN THE TEST...\n';
-
-function ensureDataFile() {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-    fs.writeFileSync(INPUT_FILE, INPUT_TEXT);
-}
-
 describe('file-read node', function () {
+    let workDir;
+    const work = (...segments) => path.join(workDir, ...segments);
+
+    // Loads file-read (n1) wired to a helper output node (out), plus `extraNodes`.
+    function load(config, extraNodes = []) {
+        return helper.load(
+            [fileReadNode, catchNode],
+            [
+                { id: 'f1', type: 'tab' },
+                { id: 'n1', z: 'f1', type: 'file-read', wires: [['out']], ...config },
+                { id: 'out', z: 'f1', type: 'helper' },
+                ...extraNodes.map((node) => ({ z: 'f1', ...node })),
+            ],
+        );
+    }
+
     beforeEach(function (done) {
-        ensureDataFile();
+        workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'file-read-'));
+        fs.writeFileSync(work('a.txt'), 'alpha');
         helper.startServer(done);
     });
 
-    afterEach(function (done) {
-        helper.unload();
-        helper.stopServer(done);
+    afterEach(async function () {
+        await helper.unload();
+        await new Promise((resolve) => helper.stopServer(resolve));
+        fs.rmSync(workDir, { recursive: true, force: true });
     });
 
-    it('loads with configured properties async', async function () {
-        const flow = [
-            {
-                id: 'n1',
-                type: 'file-read',
-                name: 'read test file',
-                dynamic: false,
-                actionRead: true,
-                actionExists: false,
-                actionStat: false,
-                source: INPUT_FILE,
-                sourceType: 'str',
-            },
-        ];
+    it('reads a file into msg.file.data as a Buffer, with its metadata', async function () {
+        await load({ actionRead: true, source: work('a.txt'), sourceType: 'str' });
 
-        await helper.load(fileReadNode, flow);
+        const result = await trigger(helper, 'n1', 'out', { payload: true });
 
-        const n1 = helper.getNode('n1');
-
-        n1.should.have.property('name', 'read test file');
-        n1.should.have.property('actionRead', true);
-    });
-
-    it('loads with configured properties', function (done) {
-        const flow = [
-            {
-                id: 'n1',
-                type: 'file-read',
-                name: 'read test file',
-                dynamic: false,
-                actionRead: true,
-                actionExists: false,
-                actionStat: false,
-                source: INPUT_FILE,
-                sourceType: 'str',
-            },
-        ];
-
-        helper.load(fileReadNode, flow, function () {
-            const n1 = helper.getNode('n1');
-            n1.should.have.property('name', 'read test file');
-            n1.should.have.property('actionRead', true);
-            n1.should.have.property('source', INPUT_FILE);
-            done();
+        assert.ok(Buffer.isBuffer(result.msg.file.data));
+        assert.deepEqual(result.msg.file, {
+            filetype: 'file',
+            path: work('a.txt'),
+            dir: workDir,
+            name: 'a',
+            base: 'a.txt',
+            ext: '.txt',
+            data: Buffer.from('alpha'),
         });
+        assert.equal(lastStatusText(result), 'Read');
     });
 
-    it('reads a configured file into msg.file.data as a Buffer', function (done) {
-        const flow = [
-            {
-                id: 'n1',
-                type: 'file-read',
-                dynamic: false,
-                actionRead: true,
-                actionExists: false,
-                actionStat: false,
-                source: INPUT_FILE,
-                sourceType: 'str',
-                wires: [['h1']],
-            },
-            { id: 'h1', type: 'helper' },
-        ];
+    it('checks whether a file exists, without failing for a missing one', async function () {
+        for (const [name, exists] of [
+            ['a.txt', true],
+            ['missing.txt', false],
+        ]) {
+            await load({ actionExists: true, source: work(name) });
+            const result = await trigger(helper, 'n1', 'out', {});
+            assert.equal(result.msg.file.exists, exists);
+            assert.equal(result.msg.file.path, work(name));
+            assert.equal(lastStatusText(result), exists ? 'Exists' : 'Not Found');
+            await helper.unload();
+        }
+    });
 
-        helper.load(fileReadNode, flow, function () {
-            const n1 = helper.getNode('n1');
-            const h1 = helper.getNode('h1');
+    it('returns the fs stats of a file', async function () {
+        await load({ actionStat: true, source: work('a.txt') });
 
-            h1.on('input', function (msg) {
-                should(Buffer.isBuffer(msg.file.data)).be.true();
-                msg.file.data.toString().should.equal(INPUT_TEXT);
-                msg.file.path.should.equal(path.normalize(INPUT_FILE));
-                msg.file.base.should.equal('file-in');
-                msg.file.name.should.equal('file-in');
-                msg.file.ext.should.equal('');
-                done();
+        const result = await trigger(helper, 'n1', 'out', {});
+
+        assert.ok(result.msg.file.stats.isFile());
+        assert.equal(result.msg.file.stats.size, 5);
+    });
+
+    it('reads from msg.file and keeps its other fields', async function () {
+        await load({ dynamic: true });
+
+        const result = await trigger(helper, 'n1', 'out', {
+            file: { action: 'read', path: work('a.txt'), extra: 'preserved' },
+        });
+
+        assert.equal(result.msg.file.data.toString(), 'alpha');
+        assert.equal(result.msg.file.extra, 'preserved');
+    });
+
+    it('legacy: string actions match by substring', async function () {
+        await load({ dynamic: true });
+
+        const bread = await trigger(helper, 'n1', 'out', {
+            file: { action: 'bread', path: work('a.txt') },
+        });
+        assert.equal(bread.msg.file.data.toString(), 'alpha');
+
+        const status = await trigger(helper, 'n1', 'out', {
+            file: { action: 'status', path: work('a.txt') },
+        });
+        assert.ok(status.msg.file.stats.isFile());
+    });
+
+    it('legacy: array actions are case-sensitive; flag objects are truthy', async function () {
+        await load({ dynamic: true });
+
+        const upper = await trigger(helper, 'n1', 'out', {
+            file: { action: ['READ'], path: work('a.txt') },
+        });
+        assert.equal(upper.msg.file.data, undefined);
+        assert.equal(lastStatusText(upper), 'Did nothing to the file...');
+
+        const truthy = await trigger(helper, 'n1', 'out', {
+            file: { action: { read: 'yes' }, path: work('a.txt') },
+        });
+        assert.equal(truthy.msg.file.data.toString(), 'alpha');
+    });
+
+    it('legacy: read and stat of a missing file fail with native ENOENT', async function () {
+        await load({ dynamic: true });
+
+        for (const action of ['read', 'stat', ['read', 'exists']]) {
+            const result = await trigger(helper, 'n1', 'out', {
+                file: { action, path: work('missing.txt') },
             });
-
-            n1.receive({ payload: true });
-        });
+            assert.equal(result.err.code, 'ENOENT', JSON.stringify(action));
+            assert.equal(lastStatusText(result), 'ENOENT');
+        }
     });
 
-    it('checks whether a configured file exists', function (done) {
-        const flow = [
-            {
-                id: 'n1',
-                type: 'file-read',
-                actionRead: false,
-                actionExists: true,
-                actionStat: false,
-                source: INPUT_FILE,
-                sourceType: 'str',
-                wires: [['h1']],
-            },
-            { id: 'h1', type: 'helper' },
-        ];
+    it('validation errors carry codes but keep the message as status text', async function () {
+        await load({ actionRead: true, source: '' });
+        const noSource = await trigger(helper, 'n1', 'out', {}, { settleMs: 50 });
+        assert.equal(noSource.err.code, 'SOURCE_PATH_MISSING');
+        assert.equal(noSource.err.message, 'Source path is missing');
+        assert.equal(lastStatusText(noSource), 'Source path is missing');
+        assert.deepEqual(noSource.extra, { outputs: 0, errors: 0 });
 
-        helper.load(fileReadNode, flow, function () {
-            const n1 = helper.getNode('n1');
-            const h1 = helper.getNode('h1');
-
-            h1.on('input', function (msg) {
-                msg.file.exists.should.equal(true);
-                msg.file.path.should.equal(path.normalize(INPUT_FILE));
-                done();
-            });
-
-            n1.receive({});
-        });
+        await helper.unload();
+        await load({ dynamic: true });
+        const noAction = await trigger(helper, 'n1', 'out', { file: { path: 'x' } });
+        assert.equal(noAction.err.code, 'ACTION_MISSING');
+        assert.equal(
+            noAction.err.message,
+            'Dynamic action requested but msg.file.action is missing',
+        );
     });
 
-    it('checks missing file existence without throwing', function (done) {
-        const missing = path.join(DATA_DIR, 'missing-file');
-        const flow = [
-            {
-                id: 'n1',
-                type: 'file-read',
-                actionRead: false,
-                actionExists: true,
-                actionStat: false,
-                source: missing,
-                sourceType: 'str',
-                wires: [['h1']],
-            },
-            { id: 'h1', type: 'helper' },
-        ];
+    // A flow saved without source and target types reads a string path into msg.file.
+    it('legacy: resolves dot segments with path.normalize instead of rejecting them', async function () {
+        await load({ actionRead: true, source: work('sub', '..', 'a.txt') });
 
-        helper.load(fileReadNode, flow, function () {
-            const n1 = helper.getNode('n1');
-            const h1 = helper.getNode('h1');
+        const result = await trigger(helper, 'n1', 'out', {});
 
-            h1.on('input', function (msg) {
-                msg.file.exists.should.equal(false);
-                msg.file.path.should.equal(path.normalize(missing));
-                done();
-            });
-
-            n1.receive({});
-        });
+        assert.equal(result.msg.file.path, work('a.txt'));
+        assert.equal(result.msg.file.data.toString(), 'alpha');
     });
 
-    it('returns fs stats for a configured file', function (done) {
-        const flow = [
-            {
-                id: 'n1',
-                type: 'file-read',
-                actionRead: false,
-                actionExists: false,
-                actionStat: true,
-                source: INPUT_FILE,
-                sourceType: 'str',
-                wires: [['h1']],
-            },
-            { id: 'h1', type: 'helper' },
-        ];
+    it('legacy: a string msg.file target is spread into indexed characters', async function () {
+        await load({ actionExists: true, source: work('a.txt') });
 
-        helper.load(fileReadNode, flow, function () {
-            const n1 = helper.getNode('n1');
-            const h1 = helper.getNode('h1');
+        const result = await trigger(helper, 'n1', 'out', { file: 'ab' });
 
-            h1.on('input', function (msg) {
-                msg.file.stats.should.be.Object();
-                msg.file.stats.isFile().should.equal(true);
-                msg.file.stats.size.should.equal(Buffer.byteLength(INPUT_TEXT));
-                done();
-            });
-
-            n1.receive({});
-        });
+        assert.equal(result.msg.file[0], 'a');
+        assert.equal(result.msg.file[1], 'b');
+        assert.equal(result.msg.file.exists, true);
     });
 
-    it('reads dynamically from msg.file.action and msg.file.path', function (done) {
-        const flow = [
-            { id: 'n1', type: 'file-read', dynamic: true, wires: [['h1']] },
-            { id: 'h1', type: 'helper' },
-        ];
+    it('exposes native and validation codes to Catch nodes', async function () {
+        await load({ dynamic: true }, [
+            { id: 'c1', type: 'catch', scope: null, uncaught: false, wires: [['caught']] },
+            { id: 'caught', type: 'helper' },
+        ]);
+        const caught = [];
+        helper.getNode('caught').on('input', (msg) => caught.push(msg));
 
-        helper.load(fileReadNode, flow, function () {
-            const n1 = helper.getNode('n1');
-            const h1 = helper.getNode('h1');
+        helper.getNode('n1').receive({ file: { action: 'read', path: work('missing') } });
+        helper.getNode('n1').receive({ file: { path: work('a.txt') } });
+        await new Promise((resolve) => setTimeout(resolve, 100));
 
-            h1.on('input', function (msg) {
-                msg.file.data.toString().should.equal(INPUT_TEXT);
-                msg.file.extra.should.equal('preserved');
-                done();
-            });
-
-            n1.receive({ file: { action: 'read', path: INPUT_FILE, extra: 'preserved' } });
-        });
+        assert.equal(caught.length, 2);
+        const codes = caught.map((msg) => msg.error.code);
+        assert.ok(codes.includes('ENOENT'));
+        assert.ok(codes.includes('ACTION_MISSING'));
     });
 });

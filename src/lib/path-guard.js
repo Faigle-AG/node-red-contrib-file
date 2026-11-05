@@ -7,6 +7,8 @@
 const os = require('os');
 const path = require('path');
 
+// Codes added to previously uncoded errors keep their message as status text, so Status-node
+// consumers see the same text as before.
 function createError(message, code) {
     const err = new Error(message);
     err.code = code;
@@ -122,20 +124,24 @@ async function realLocation(fs, p, { strict = false } = {}) {
     }
 }
 
-// Refuses `p` (already lexically inside `base`) when its real location lies outside the real base
-// directory, so symlinks inside the base cannot lead out of it.
-async function assertRealInBase(fs, base, p) {
-    let realBase;
+// The real location of the base directory, which must exist.
+async function realBase(fs, base) {
     try {
-        realBase = await fs.promises.realpath(base);
+        return await fs.promises.realpath(base);
     } catch (err) {
         throw createError(
             `Base directory is not accessible: ${base} (${err.code || err.message})`,
             'BASE_DIR_INVALID',
         );
     }
+}
+
+// Refuses `p` (already lexically inside `base`) when its real location lies outside the real base
+// directory, so symlinks inside the base cannot lead out of it.
+async function assertRealInBase(fs, base, p) {
+    const baseReal = await realBase(fs, base);
     const real = await realLocation(fs, p, { strict: true });
-    if (!isWithin(realBase, real)) {
+    if (!isWithin(baseReal, real)) {
         throw createError(`Path is outside the base directory: ${p}`, 'PATH_OUTSIDE_BASE');
     }
     return real;
@@ -147,18 +153,10 @@ async function assertRealInBase(fs, base, p) {
 // too (SEC-FILE-03): writing through it would change the link's target.
 async function assertEntryInBase(fs, base, p, { allowSymlink = false } = {}) {
     const resolved = path.resolve(p);
-    let realBase;
-    try {
-        realBase = await fs.promises.realpath(base);
-    } catch (err) {
-        throw createError(
-            `Base directory is not accessible: ${base} (${err.code || err.message})`,
-            'BASE_DIR_INVALID',
-        );
-    }
+    const baseReal = await realBase(fs, base);
     const parent = await realLocation(fs, path.dirname(resolved), { strict: true });
     const real = path.join(parent, path.basename(resolved));
-    if (!isWithin(realBase, real)) {
+    if (!isWithin(baseReal, real)) {
         throw createError(`Path is outside the base directory: ${p}`, 'PATH_OUTSIDE_BASE');
     }
     if (!allowSymlink) {
@@ -299,12 +297,9 @@ function parseMebibytes(value, fallbackMiB) {
 
 module.exports = {
     createError,
-    isWithin,
     windowsPathKind,
-    assertAllowedWindowsPath,
     resolveBase,
     preparePath,
-    realLocation,
     assertRealInBase,
     assertEntryInBase,
     assertHandleInBase,

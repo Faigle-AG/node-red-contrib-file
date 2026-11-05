@@ -1,98 +1,188 @@
 'use strict';
 
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const vm = require('node:vm');
+const { loadEditor } = require('./helpers/editor');
 
-// Topic colours from the shared palette: File Storage (Soft Tan).
-const EDITORS = [
-    { file: 'file-read.html', type: 'file-read', color: '#DEB887' },
-    { file: 'file-write.html', type: 'file-write', color: '#DEB887' },
-    { file: 'file-transfer.html', type: 'file-transfer', color: '#DEB887' },
-];
+// Topic colour from the shared palette: File Storage (Soft Tan).
+const COLOR = '#DEB887';
 
-// Evaluates the editor's registration scripts against a minimal RED stub and returns
-// the registered definitions by type.
-function loadDefinitions(html) {
-    const registered = new Map();
-    const anything = () =>
-        new Proxy(function () {}, { get: () => anything(), apply: () => anything() });
-    const RED = {
-        nodes: { registerType: (type, definition) => registered.set(type, definition) },
-        validators: anything(),
-        _: (key) => key,
-    };
-    const scripts = [...html.matchAll(/<script type="text\/javascript">([\s\S]*?)<\/script>/g)];
-    for (const [, source] of scripts) vm.runInNewContext(source, { RED, $: anything() });
-    return registered;
-}
+// Main-dialog fields of each editor before the security fixes (commit db662d0), in order.
+const BASELINE_FIELDS = {
+    'file-read': [
+        'name',
+        'dynamic',
+        'actionRead',
+        'actionExists',
+        'actionStat',
+        'source',
+        'sourceType',
+        'target',
+        'targetType',
+    ],
+    'file-write': [
+        'name',
+        'dynamic',
+        'action',
+        'target',
+        'targetType',
+        'data',
+        'dataType',
+        'createDir',
+    ],
+    'file-transfer': [
+        'name',
+        'dynamic',
+        'action',
+        'source',
+        'sourceType',
+        'destination',
+        'destinationType',
+        'createDir',
+    ],
+};
 
-// Editor-only safety options added by the security fixes, with their saved defaults. The runtime
-// applies the same defaults to flows saved without them.
+// Editor-only options added by the security fixes, in their Advanced order, with their saved
+// defaults (the runtime applies the same defaults to flows saved without them), a non-default
+// value for each, and what the help's Advanced section must mention.
 const SAFETY_OPTIONS = {
     'file-read': {
-        defaults: { baseDir: '', allowUnc: false, maxFileSize: 100 },
-        help: [/Base directory/, /Max file size/, /Allow Windows network paths/, /not sandboxed/],
+        defaults: { baseDir: '', maxFileSize: 100, allowUnc: false },
+        changed: { baseDir: '/data', maxFileSize: 0, allowUnc: true },
+        help: [
+            /Base directory/,
+            /Max file size/,
+            /Allow Windows network paths/,
+            /not sandboxed/,
+            /FIFO/,
+        ],
     },
     'file-write': {
         defaults: { baseDir: '', allowUnc: false },
-        help: [/Base directory/, /O_NOFOLLOW/, /Allow Windows network paths/, /not sandboxed/],
+        changed: { baseDir: '/data', allowUnc: true },
+        help: [
+            /Base directory/,
+            /O_NOFOLLOW/,
+            /Allow Windows network paths/,
+            /not sandboxed/,
+            /FIFO/,
+        ],
     },
     'file-transfer': {
         defaults: { baseDir: '', allowUnc: false },
-        help: [/Base directory/, /PROTECTED_PATH/, /Allow Windows network paths/, /not sandboxed/],
+        changed: { baseDir: '/data', allowUnc: true },
+        help: [
+            /Base directory/,
+            /PROTECTED_PATH/,
+            /Allow Windows network paths/,
+            /not sandboxed/,
+            /FIFO/,
+        ],
     },
 };
 
-describe('file editors', function () {
-    for (const editor of EDITORS) {
-        describe(editor.file, function () {
-            const html = fs.readFileSync(path.join(__dirname, '../src', editor.file), 'utf8');
+// The dialog's template, split into the main dialog and the collapsed Advanced container.
+function dialogParts(html, type) {
+    const template = html.match(
+        new RegExp(`<script type="text/html" data-template-name="${type}">([\\s\\S]*?)</script>`),
+    )[1];
+    const toggle = template.indexOf('<a href="#" id="node-advanced-toggle">');
+    const start = template.indexOf('<div id="node-advanced" style="display: none">');
+    assert.ok(toggle > 0 && start > toggle, 'Advanced toggle followed by its container');
+    const tags = /<div\b|<\/div>/g;
+    tags.lastIndex = start;
+    let depth = 0;
+    let match;
+    while ((match = tags.exec(template))) {
+        depth += match[0] === '</div>' ? -1 : 1;
+        if (depth === 0) break;
+    }
+    return {
+        main: template.slice(0, toggle),
+        advanced: template.slice(start, tags.lastIndex),
+        after: template.slice(tags.lastIndex),
+    };
+}
 
-            it(`registers ${editor.type} with the File Storage colour`, function () {
-                const definition = loadDefinitions(html).get(editor.type);
-                assert.ok(definition, `${editor.type} is registered`);
-                assert.equal(definition.color, editor.color);
+const fieldIds = (markup) => [...markup.matchAll(/id="node-input-([\w-]+)"/g)].map((m) => m[1]);
+
+describe('file editors', function () {
+    for (const type of Object.keys(BASELINE_FIELDS)) {
+        describe(`${type}.html`, function () {
+            const { html, definitions, prepare } = loadEditor(`${type}.html`);
+            const definition = definitions.get(type);
+
+            it(`registers ${type} with the File Storage colour`, function () {
+                assert.ok(definition, `${type} is registered`);
+                assert.equal(definition.color, COLOR);
                 assert.equal(definition.category, 'storage');
             });
 
-            it('uses the shared editor.css and .faigle-node-editor wrapper', function () {
+            it('follows the shared editor structure: blocks, editor.css, wrapper, fieldset, help', function () {
+                const script = html.indexOf('<script type="text/javascript">');
+                const css = html.indexOf('<link');
+                const template = html.indexOf('<script type="text/html"');
+                const help = html.indexOf('<script type="text/markdown"');
+                assert.ok(script >= 0 && script < css && css < template && template < help);
                 assert.match(
                     html,
                     /href="resources\/@faigle\/node-red-runtime-utils\/editor\.css"/,
                 );
                 assert.match(html, /class="faigle-node-editor"/);
+                assert.match(html, /<fieldset[^>]*class="[^"]*\bnode-red-fieldset\b[^"]*"/);
+                assert.match(
+                    html,
+                    /<!-- @formatter:off -->\s*<!-- prettier-ignore -->\s*<script type="text\/markdown"/,
+                );
             });
 
-            it('offers the safety options with their saved defaults, inputs and help', function () {
-                const { defaults, help } = SAFETY_OPTIONS[editor.type];
-                const definition = loadDefinitions(html).get(editor.type);
-                for (const [field, value] of Object.entries(defaults)) {
-                    assert.equal(definition.defaults[field].value, value, field);
-                    assert.match(html, new RegExp(`id="node-input-${field}"`), field);
+            it('keeps the main dialog as before the security fixes and adds no warning rows', function () {
+                const { main, after } = dialogParts(html, type);
+                assert.deepEqual(fieldIds(main), BASELINE_FIELDS[type]);
+                assert.deepEqual(fieldIds(after), [], 'Advanced is the last part of the dialog');
+                assert.doesNotMatch(html, /form-tips|Warning:<\/b>/);
+            });
+
+            it('puts every option added by the security fixes into the collapsed Advanced section', function () {
+                const { defaults } = SAFETY_OPTIONS[type];
+                assert.deepEqual(fieldIds(dialogParts(html, type).advanced), Object.keys(defaults));
+                for (const [key, value] of Object.entries(defaults)) {
+                    assert.equal(definition.defaults[key].value, value, key);
                 }
+            });
+
+            it('opens Advanced by itself only when a value differs from its default', function () {
+                const { defaults, changed } = SAFETY_OPTIONS[type];
+                assert.deepEqual(prepare(type).toggles, [false]);
+                // Numbers saved as strings by the editor still count as the default.
+                const saved = Object.fromEntries(
+                    Object.entries(defaults).map(([key, value]) => [key, String(value)]),
+                );
+                assert.deepEqual(prepare(type, saved).toggles, [false]);
+                for (const [key, value] of Object.entries(changed)) {
+                    assert.deepEqual(prepare(type, { [key]: value }).toggles, [true], key);
+                }
+            });
+
+            it('documents the Advanced options in one help section at the end', function () {
                 const markdown = html.slice(html.indexOf('<script type="text/markdown"'));
-                for (const pattern of help) assert.match(markdown, pattern);
+                const sections = [...markdown.matchAll(/^### (.+)$/gm)].map((m) => m[1]);
+                assert.equal(sections.at(-1), 'Advanced');
+                assert.equal(sections.filter((name) => name === 'Advanced').length, 1);
+                const advancedHelp = markdown.slice(markdown.indexOf('### Advanced'));
+                for (const pattern of SAFETY_OPTIONS[type].help)
+                    assert.match(advancedHelp, pattern);
             });
         });
     }
-});
 
-describe('file-read Max file size', function () {
-    const html = fs.readFileSync(path.join(__dirname, '../src/file-read.html'), 'utf8');
-
-    it('accepts only non-negative numbers of MiB', function () {
-        const validate = loadDefinitions(html).get('file-read').defaults.maxFileSize.validate;
+    it('file-read accepts only non-negative numbers of MiB for Max file size', function () {
+        const validate =
+            loadEditor('file-read.html').definitions.get('file-read').defaults.maxFileSize.validate;
         for (const value of ['0', '0.5', '100', 2048]) {
             assert.equal(validate.call({}, value), true, String(value));
         }
         for (const value of ['', '-1', 'abc']) {
             assert.equal(validate.call({}, value), false, String(value));
         }
-    });
-
-    it('has the same runtime default as the editor', function () {
-        assert.equal(require('../src/file-read.js').DEFAULT_MAX_FILE_SIZE_MIB, 100);
     });
 });

@@ -1,233 +1,179 @@
-const fs = require('fs');
-const path = require('path');
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const helper = require('node-red-node-test-helper');
 const fileTransferNode = require('../src/file-transfer.js');
-const should = require('should');
+const { trigger, lastStatusText } = require('./helpers/harness');
 
 helper.init(require.resolve('node-red'));
 
-const DATA_DIR = path.join(__dirname, 'data');
-const INPUT_FILE = path.join(DATA_DIR, 'file-in');
-const WORK_DIR = path.join(DATA_DIR, 'transfer');
-const INPUT_TEXT = 'this is a test file\n';
+describe('file-transfer node', function () {
+    let workDir;
+    const work = (...segments) => path.join(workDir, ...segments);
 
-function resetFiles() {
-    if (!process.env.KEEP_TEST_FILES) {
-        fs.rmSync(WORK_DIR, { recursive: true, force: true });
+    // Loads file-transfer (n1) wired to a helper output node (out).
+    function load(config) {
+        return helper.load(fileTransferNode, [
+            { id: 'n1', type: 'file-transfer', wires: [['out']], ...config },
+            { id: 'out', type: 'helper' },
+        ]);
     }
 
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-    fs.mkdirSync(WORK_DIR, { recursive: true });
-    fs.writeFileSync(INPUT_FILE, INPUT_TEXT);
-}
-
-describe('file-transfer node', function () {
     beforeEach(function (done) {
-        resetFiles();
+        workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'file-transfer-'));
+        fs.writeFileSync(work('a.txt'), 'alpha');
         helper.startServer(done);
     });
 
-    afterEach(function (done) {
-        helper.unload();
-        helper.stopServer(function () {
-            if (!process.env.KEEP_TEST_FILES) {
-                fs.rmSync(WORK_DIR, { recursive: true, force: true });
-            }
-            done();
-        });
+    afterEach(async function () {
+        await helper.unload();
+        await new Promise((resolve) => helper.stopServer(resolve));
+        fs.rmSync(workDir, { recursive: true, force: true });
     });
 
-    it('loads with configured properties', function (done) {
-        const destination = path.join(WORK_DIR, 'loaded-copy.txt');
-        const flow = [
-            {
-                id: 'n1',
-                type: 'file-transfer',
-                name: 'copy test file',
-                dynamic: false,
+    // A flow saved without source and destination types uses string paths.
+    it('copies a file, creating the parent directory, and merges the destination metadata', async function () {
+        const destination = work('nested', 'copy.txt');
+        await load({ action: 'copy', source: work('a.txt'), destination, createDir: true });
+
+        const result = await trigger(helper, 'n1', 'out', {});
+
+        assert.equal(fs.readFileSync(destination, 'utf8'), 'alpha');
+        assert.ok(fs.existsSync(work('a.txt')));
+        assert.deepEqual(result.msg.file, {
+            filetype: 'file',
+            action: 'copy',
+            source: work('a.txt'),
+            destination,
+            path: destination,
+            dir: work('nested'),
+            name: 'copy',
+            base: 'copy.txt',
+            ext: '.txt',
+        });
+        assert.equal(lastStatusText(result), 'Copied copy.txt');
+    });
+
+    it('moves a file', async function () {
+        await load({
+            action: 'move',
+            source: work('a.txt'),
+            sourceType: 'str',
+            destination: work('moved.txt'),
+            destinationType: 'str',
+        });
+
+        const result = await trigger(helper, 'n1', 'out', {});
+
+        assert.equal(fs.existsSync(work('a.txt')), false);
+        assert.equal(fs.readFileSync(work('moved.txt'), 'utf8'), 'alpha');
+        assert.equal(result.msg.file.action, 'move');
+        assert.equal(result.msg.file.path, work('moved.txt'));
+        assert.equal(lastStatusText(result), 'Moved moved.txt');
+    });
+
+    it('legacy: delete removes the file and sets msg.payload to true', async function () {
+        await load({ action: 'delete', source: work('a.txt') });
+
+        const result = await trigger(helper, 'n1', 'out', { payload: 'before' });
+
+        assert.equal(fs.existsSync(work('a.txt')), false);
+        assert.equal(result.msg.payload, true);
+        assert.equal(result.msg.file.action, 'delete');
+        assert.equal(result.msg.file.source, work('a.txt'));
+        assert.equal(result.msg.file.path, work('a.txt'));
+        assert.equal(result.msg.file.destination, null);
+        assert.equal(result.msg.file.deleted, undefined);
+        assert.equal(lastStatusText(result), 'Deleted a.txt');
+    });
+
+    it('copies from msg.file and keeps its other fields', async function () {
+        await load({ dynamic: true });
+
+        const result = await trigger(helper, 'n1', 'out', {
+            file: {
                 action: 'copy',
-                source: INPUT_FILE,
-                sourceType: 'str',
-                destination,
-                destinationType: 'str',
-                createDir: true,
+                source: work('a.txt'),
+                destination: work('copy.txt'),
+                extra: 'preserved',
             },
-        ];
-
-        helper.load(fileTransferNode, flow, function () {
-            const n1 = helper.getNode('n1');
-            n1.should.have.property('name', 'copy test file');
-            n1.should.have.property('action', 'copy');
-            n1.should.have.property('source', INPUT_FILE);
-            n1.should.have.property('destination', destination);
-            done();
         });
+
+        assert.equal(fs.readFileSync(work('copy.txt'), 'utf8'), 'alpha');
+        assert.equal(result.msg.file.action, 'copy');
+        assert.equal(result.msg.file.extra, 'preserved');
     });
 
-    it('copies a configured file and emits destination metadata', function (done) {
-        const destination = path.join(WORK_DIR, 'nested', 'copy.txt');
-        const flow = [
-            {
-                id: 'n1',
-                type: 'file-transfer',
-                action: 'copy',
-                source: INPUT_FILE,
-                sourceType: 'str',
-                destination,
-                destinationType: 'str',
-                createDir: true,
-                wires: [['h1']],
-            },
-            { id: 'h1', type: 'helper' },
-        ];
+    it('legacy: the same source and destination forward the message without metadata', async function () {
+        await load({ action: 'copy', source: work('a.txt'), destination: work('.', 'a.txt') });
 
-        helper.load(fileTransferNode, flow, function () {
-            const n1 = helper.getNode('n1');
-            const h1 = helper.getNode('h1');
+        const result = await trigger(helper, 'n1', 'out', { file: { keep: 1 } });
 
-            h1.on('input', function (msg) {
-                fs.readFileSync(destination, 'utf8').should.equal(INPUT_TEXT);
-                fs.existsSync(INPUT_FILE).should.equal(true);
-                msg.file.action.should.equal('copy');
-                msg.file.source.should.equal(path.normalize(INPUT_FILE));
-                msg.file.destination.should.equal(path.normalize(destination));
-                msg.file.path.should.equal(path.normalize(destination));
-                msg.file.base.should.equal('copy.txt');
-                msg.file.name.should.equal('copy');
-                msg.file.ext.should.equal('.txt');
-                done();
-            });
-
-            n1.receive({});
-        });
+        assert.deepEqual(result.msg.file, { keep: 1 });
+        assert.equal(lastStatusText(result), 'Source and Destination are identical');
+        assert.equal(fs.readFileSync(work('a.txt'), 'utf8'), 'alpha');
     });
 
-    it('moves a configured file', function (done) {
-        const source = path.join(WORK_DIR, 'move-source.txt');
-        const destination = path.join(WORK_DIR, 'moved.txt');
-        fs.writeFileSync(source, INPUT_TEXT);
+    for (const action of ['delete', 'copy']) {
+        it(`fails with ENOENT when the source of a ${action} is missing`, async function () {
+            await load({ action, source: work('missing.txt'), destination: work('b.txt') });
 
-        const flow = [
-            {
-                id: 'n1',
-                type: 'file-transfer',
-                action: 'move',
-                source,
-                sourceType: 'str',
-                destination,
-                destinationType: 'str',
-                createDir: true,
-                wires: [['h1']],
-            },
-            { id: 'h1', type: 'helper' },
-        ];
+            const result = await trigger(helper, 'n1', 'out', {});
 
-        helper.load(fileTransferNode, flow, function () {
-            const n1 = helper.getNode('n1');
-            const h1 = helper.getNode('h1');
-
-            h1.on('input', function (msg) {
-                fs.existsSync(source).should.equal(false);
-                fs.readFileSync(destination, 'utf8').should.equal(INPUT_TEXT);
-                msg.file.action.should.equal('move');
-                msg.file.path.should.equal(path.normalize(destination));
-                done();
-            });
-
-            n1.receive({});
+            assert.equal(result.err.code, 'ENOENT');
+            assert.equal(lastStatusText(result), 'ENOENT');
+            assert.equal(fs.existsSync(work('b.txt')), false);
         });
+    }
+
+    it('falls back to copy and unlink when rename fails with EXDEV', async function () {
+        const originalRename = fs.rename;
+        fs.rename = (from, to, callback) => {
+            const err = new Error('cross-device link not permitted');
+            err.code = 'EXDEV';
+            process.nextTick(callback, err);
+        };
+        try {
+            await load({ action: 'move', source: work('a.txt'), destination: work('moved.txt') });
+
+            const result = await trigger(helper, 'n1', 'out', {});
+
+            assert.equal(fs.existsSync(work('a.txt')), false);
+            assert.equal(fs.readFileSync(work('moved.txt'), 'utf8'), 'alpha');
+            assert.equal(lastStatusText(result), 'Moved moved.txt');
+        } finally {
+            fs.rename = originalRename;
+        }
     });
 
-    it('deletes a configured file', function (done) {
-        const source = path.join(WORK_DIR, 'delete-me.txt');
-        fs.writeFileSync(source, INPUT_TEXT);
-
-        const flow = [
-            {
-                id: 'n1',
-                type: 'file-transfer',
-                action: 'delete',
-                source,
-                sourceType: 'str',
-                createDir: true,
-                wires: [['h1']],
-            },
-            { id: 'h1', type: 'helper' },
-        ];
-
-        helper.load(fileTransferNode, flow, function () {
-            const n1 = helper.getNode('n1');
-            const h1 = helper.getNode('h1');
-
-            h1.on('input', function (msg) {
-                fs.existsSync(source).should.equal(false);
-                msg.payload.should.equal(true);
-                msg.file.action.should.equal('delete');
-                msg.file.source.should.equal(path.normalize(source));
-                msg.file.path.should.equal(path.normalize(source));
-                done();
-            });
-
-            n1.receive({});
+    it('rejects an unknown action before creating the destination directory', async function () {
+        await load({
+            action: 'rename',
+            source: work('a.txt'),
+            destination: work('newdir', 'b.txt'),
+            createDir: true,
         });
+
+        const result = await trigger(helper, 'n1', 'out', {}, { settleMs: 50 });
+
+        assert.equal(result.err.message, 'Unknown action type: rename');
+        assert.equal(result.err.code, 'INVALID_ACTION');
+        assert.equal(lastStatusText(result), 'Configuration error');
+        assert.equal(fs.existsSync(work('newdir')), false);
+        assert.deepEqual(result.extra, { outputs: 0, errors: 0 });
     });
 
-    it('copies dynamically from msg.file.source to msg.file.destination', function (done) {
-        const destination = path.join(WORK_DIR, 'dynamic-copy.txt');
-        const flow = [
-            { id: 'n1', type: 'file-transfer', dynamic: true, createDir: true, wires: [['h1']] },
-            { id: 'h1', type: 'helper' },
-        ];
+    it('copy/move without a destination fails with DESTINATION_PATH_MISSING', async function () {
+        await load({ dynamic: true });
 
-        helper.load(fileTransferNode, flow, function () {
-            const n1 = helper.getNode('n1');
-            const h1 = helper.getNode('h1');
-
-            h1.on('input', function (msg) {
-                fs.readFileSync(destination, 'utf8').should.equal(INPUT_TEXT);
-                msg.file.action.should.equal('copy');
-                msg.file.extra.should.equal('preserved');
-                done();
-            });
-
-            n1.receive({
-                file: {
-                    action: 'copy',
-                    source: INPUT_FILE,
-                    destination,
-                    extra: 'preserved',
-                },
-            });
+        const result = await trigger(helper, 'n1', 'out', {
+            file: { action: 'copy', source: work('a.txt') },
         });
-    });
 
-    it('does not copy when source and destination are identical', function (done) {
-        const flow = [
-            {
-                id: 'n1',
-                type: 'file-transfer',
-                action: 'copy',
-                source: INPUT_FILE,
-                sourceType: 'str',
-                destination: INPUT_FILE,
-                destinationType: 'str',
-                createDir: true,
-                wires: [['h1']],
-            },
-            { id: 'h1', type: 'helper' },
-        ];
-
-        helper.load(fileTransferNode, flow, function () {
-            const n1 = helper.getNode('n1');
-            const h1 = helper.getNode('h1');
-
-            h1.on('input', function (msg) {
-                fs.readFileSync(INPUT_FILE, 'utf8').should.equal(INPUT_TEXT);
-                should.not.exist(msg.file);
-                done();
-            });
-
-            n1.receive({});
-        });
+        assert.equal(result.err.message, 'Destination path is missing');
+        assert.equal(result.err.code, 'DESTINATION_PATH_MISSING');
     });
 });

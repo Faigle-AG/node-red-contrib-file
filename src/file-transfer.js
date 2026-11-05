@@ -1,5 +1,5 @@
-// The types each typed field offers in the editor (Phase 2.9). A configured type outside these
-// fails clearly before anything is read or changed.
+// The types each typed field offers in the editor. A configured type outside these fails clearly
+// before anything is read or changed.
 const TYPES = {
     source: ['msg', 'flow', 'global', 'str', 'jsonata', 'env'],
     destination: ['msg', 'flow', 'global', 'str', 'jsonata', 'env'],
@@ -151,7 +151,7 @@ module.exports = function (RED) {
                     if (!destPath) return;
 
                     if (srcPath === destPath) {
-                        finishAction('Source and Destination are identical', srcPath, destPath);
+                        finishAction('Source and Destination are identical');
                         return;
                     }
 
@@ -197,7 +197,7 @@ module.exports = function (RED) {
                             if (err) return handleError(err);
 
                             msg.file = { ...msg.file, ...file };
-                            finishAction(`Copied ${file.base}`, srcPath, destPath);
+                            finishAction(`Copied ${file.base}`);
                         });
                         break;
 
@@ -221,14 +221,14 @@ module.exports = function (RED) {
                                         if (unlinkErr) return handleError(unlinkErr);
 
                                         msg.file = { ...msg.file, ...file };
-                                        finishAction(`Moved ${file.base}`, srcPath, destPath);
+                                        finishAction(`Moved ${file.base}`);
                                     });
                                 });
                             } else if (err) {
                                 return handleError(err);
                             } else {
                                 msg.file = { ...msg.file, ...file };
-                                finishAction(`Moved ${file.base}`, srcPath, destPath);
+                                finishAction(`Moved ${file.base}`);
                             }
                         });
                         break;
@@ -241,7 +241,7 @@ module.exports = function (RED) {
 
                             msg.file = { ...msg.file, ...file };
                             msg.payload = true;
-                            finishAction(`Deleted ${file.base}`, srcPath, null);
+                            finishAction(`Deleted ${file.base}`);
                         });
                         break;
                 }

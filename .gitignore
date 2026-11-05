@@ -14,12 +14,10 @@ pids
 *.seed
 *.pid.lock
 
-# Test coverage & intermediate results
+# Test coverage
 coverage
 *.lcov
 .nyc_output
-/test/data/intermediate/
-/test/data/intermidiate/
 
 # Dependency directories
 node_modules/

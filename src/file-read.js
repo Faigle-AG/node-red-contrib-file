@@ -1,5 +1,5 @@
-// The types each typed field offers in the editor (Phase 2.9). A configured type outside these
-// fails clearly before anything is read or changed.
+// The types each typed field offers in the editor. A configured type outside these fails clearly
+// before anything is read or changed.
 const TYPES = {
     source: ['msg', 'flow', 'global', 'str', 'jsonata', 'env'],
     target: ['msg', 'flow', 'global'],
@@ -15,15 +15,7 @@ module.exports = function (RED) {
     const path = require('path');
     const { extendNode } = require('@faigle/node-red-runtime-utils')(RED);
     const guard = require('./lib/path-guard');
-
-    // Codes added to previously uncoded errors keep their message as status text,
-    // so Status-node consumers see the same text as before.
-    function createError(message, code) {
-        const err = new Error(message);
-        err.code = code;
-        Object.defineProperty(err, 'statusText', { value: message });
-        return err;
-    }
+    const { createError } = guard;
 
     function FileReadNode(config) {
         RED.nodes.createNode(this, config);
@@ -128,7 +120,7 @@ module.exports = function (RED) {
                             'Dynamic action requested but msg.file.action is missing',
                             'ACTION_MISSING',
                         );
-                    if (!msg.file || !msg.file.path)
+                    if (!msg.file.path)
                         throw createError(
                             'Dynamic action requested but msg.file.path is missing',
                             'SOURCE_PATH_MISSING',
@@ -185,7 +177,7 @@ module.exports = function (RED) {
                     ext: parsed.ext,
                 };
 
-                let acts = [];
+                const acts = [];
                 if (runRead) {
                     file.data = await readFileCapped(
                         filename,
@@ -205,7 +197,7 @@ module.exports = function (RED) {
                     acts.push('Stat');
                 }
 
-                let currentTargetValue =
+                const currentTargetValue =
                     (await node.getTypedProperty(node.target, node.targetType, msg)) || {};
                 if (closing) return finishClosed();
                 await node.setTypedProperty(node.target, node.targetType, msg, {
@@ -235,4 +227,3 @@ module.exports = function (RED) {
 };
 
 module.exports.TYPES = TYPES;
-module.exports.DEFAULT_MAX_FILE_SIZE_MIB = DEFAULT_MAX_FILE_SIZE_MIB;

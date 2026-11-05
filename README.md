@@ -1,264 +1,154 @@
 # @faigle/node-red-contrib-file
 
-Improved file handling nodes for Node-RED.
+Node-RED nodes that read, write, copy, move and delete files on the local filesystem.
 
-This package was generated from [node-red-contrib-template](https://github.com/Faigle-AG/node-red-contrib-_template_).
+## Install
 
-It provides three storage nodes for common filesystem operations:
+In your Node-RED user directory (usually `~/.node-red`), then restart Node-RED:
 
-- **file-read** — read files, check whether a file exists, or retrieve file statistics
-- **file-write** — write or append data to files
-- **file-transfer** — move, rename, copy, or delete files
+```sh
+npm install @faigle/node-red-contrib-file
+```
+
+Requires Node-RED 4.x or 5.x on Node.js 20, 22 or 24. The nodes appear in the **storage** category.
 
 ## Nodes
 
-## Importable examples
-
-See [examples](examples/README.md) for 13 flows covering reads, writes, transfers, dynamic actions and typed/context values. They create fixtures under `./node-red-examples/file` rather than relying on checkout test files. Follow the setup Injects in order and remove only this dedicated folder afterward. Tests execute the actual flows on isolated temporary files.
-
-Editor **Source**, **Destination** and **Target** labels distinguish paths from writable properties; saved field names and output shapes are unchanged.
+Errors go to Catch nodes as `msg.error` (with `msg.error.code` when known), and no message is sent.
+A typed field set to a type the editor does not offer fails before anything is touched
+(`INVALID_CONFIGURATION` for path and data fields). Paths are normalized with the host's rules; dot
+segments are resolved and spaces are kept.
 
 ### file-read
 
-Reads a file from the filesystem, checks whether it exists, or returns file statistics.
+Reads a file, checks whether it exists, or returns its stats, in any combination. A read returns a
+Buffer and is limited by **Max file size**.
 
-Supported actions:
+**Input:** any message triggers the node. With **Load configuration from msg.file**, the request is
+`msg.file = { action, path }`; `action` is `read`, `exists`, `stat`, or an array of them.
 
-- `read`
-- `exists`
-- `stat`
+**Output:** **Target** (default `msg.file`) receives the file metadata (`filetype: 'file'`, `path`,
+`dir`, `base`, `name`, `ext`) plus `data`, `exists` or `stats`, merged into its current value.
 
-Dynamic input example:
+| Option                           | Default       | Description                                         |
+| -------------------------------- | ------------- | --------------------------------------------------- |
+| Load configuration from msg.file | off           | Ignore Actions and Source path; read `msg.file`.    |
+| Actions                          | all three     | Read, Check Exists, Get Stat.                       |
+| Source path                      | empty (`str`) | `msg`, `flow`, `global`, `str`, `jsonata` or `env`. |
+| Target                           | `msg.file`    | Where the result goes (`msg`, `flow`, `global`).    |
 
-```js
-msg.file = {
-    action: 'read',
-    path: '/tmp/example.txt',
-};
-return msg;
-```
-
-With the default **Output To: msg.file**, `read` returns `msg.file.data`, `exists` returns `msg.file.exists`, and `stat` returns `msg.file.stats`. A custom output property receives the whole result object instead.
-
-`read` checks the file with `stat` first and refuses FIFOs, sockets and devices (`NOT_REGULAR_FILE`) without opening them when the path comes from msg: dynamic mode, a Source typed `msg`, `flow`, `global` or JSONata, or any path inside a **Base directory**. At a Source typed as a string or `env`, they are read as before (a FIFO waits for its writer). It then reads asynchronously, up to **Max file size** (default 100 MiB, `0` = no limit); a larger file fails with `FILE_TOO_LARGE` before it is read, and the limit also holds when the file grows while it is read.
-
----
+Error codes: `ACTION_MISSING`, `SOURCE_PATH_MISSING`, `INVALID_PATH` (path is not a string),
+`FILE_TOO_LARGE`, `NOT_REGULAR_FILE`, and native codes such as `ENOENT` (read or stat of a missing
+file; exists alone returns `false`).
 
 ### file-write
 
-Writes or appends data to a file.
+Writes or appends data to a file. Objects other than Buffers are written as JSON text; numbers and
+booleans are rejected (`ERR_INVALID_ARG_TYPE`).
 
-Supported actions:
+**Input:** any message triggers the node. With **Load configuration from msg.file**, the request is
+`msg.file = { action, path, data, createDir }`; `action` is `write` or `append`, and an omitted
+`createDir` means off.
 
-- `write`
-- `append`
+**Output:** the file metadata is merged into `msg.file`; `msg.payload` is unchanged.
 
-The node can create the target directory automatically when enabled.
+| Option                           | Default         | Description                                                            |
+| -------------------------------- | --------------- | ---------------------------------------------------------------------- |
+| Load configuration from msg.file | off             | Ignore the options below; read `msg.file`.                             |
+| Action                           | Write           | Write (replace) or Append.                                             |
+| Destination path                 | empty (`str`)   | `msg`, `flow`, `global`, `str`, `jsonata` or `env`.                    |
+| Data                             | `msg.file.data` | Also `json` and `bin`. With `msg.file = {}`, an empty file is written. |
+| Create parent folders            | on              | Create the missing parent folders of the file.                         |
 
-Dynamic input example:
-
-```js
-msg.file = {
-    action: 'write',
-    path: '/tmp/example.txt',
-    data: 'Hello world',
-};
-return msg;
-```
-
-Objects passed as data are serialized with `JSON.stringify()`.
-
-A FIFO, socket or device as target is refused (`NOT_REGULAR_FILE`) when the path comes from msg (dynamic mode, a Destination typed `msg`, `flow`, `global` or JSONata, or inside a **Base directory**); at a string or `env` path it is written as before, so a static `/dev/null`, `/dev/stdout` or FIFO with a reader keeps working. Other targets are opened non-blocking. Without a **Base directory**, a symbolic link at the target is followed and its target is overwritten or appended to; with one, a symlink as the target is refused (`SYMLINK_NOT_ALLOWED`) and the file is opened with `O_NOFOLLOW` where the platform supports it.
-
----
+Error codes: `TARGET_PATH_MISSING`, `ACTION_MISSING`, `DATA_MISSING`, `INVALID_ACTION`,
+`NOT_REGULAR_FILE`, `SYMLINK_NOT_ALLOWED`, and native codes such as `ENOENT`.
 
 ### file-transfer
 
-Moves, renames, copies, or deletes files.
+Copies, moves (renames) or deletes one file. The destination includes the file name. A move across
+devices falls back to copy and delete. When source and destination are the same path, the message
+passes through unchanged.
 
-Supported actions:
+**Input:** any message triggers the node. With **Load configuration from msg.file**, the request is
+`msg.file = { action, source, destination, createDir }`; `action` is `copy`, `move` or `delete`.
 
-- `move`
-- `copy`
-- `delete`
+**Output:** `msg.file` receives `filetype`, `action`, `source`, `destination` (`null` for a delete)
+and the metadata of the destination (of the source for a delete). A delete also sets
+`msg.payload = true`.
 
-For move and copy operations, the destination path must include the target filename. The node can create the destination directory automatically when enabled.
+| Option                           | Default       | Description                                           |
+| -------------------------------- | ------------- | ----------------------------------------------------- |
+| Load configuration from msg.file | off           | Ignore the options below; read `msg.file`.            |
+| Action                           | Move / Rename | Move / Rename, Copy or Delete.                        |
+| Source path, Destination path    | empty (`str`) | `msg`, `flow`, `global`, `str`, `jsonata` or `env`.   |
+| Create parent folders            | on            | Create the missing parent folders of the destination. |
 
-A copy, and the copy step of a cross-device move, refuse FIFOs, sockets and devices as source or destination (`NOT_REGULAR_FILE`) when that path comes from msg (as for file-write); string or `env` paths work as before. A move refuses the filesystem or drive root, the home directory, the working directory, the Node-RED user directory and every directory that contains one of them (`PROTECTED_PATH`). Without a **Base directory**, a copy follows a symbolic link at the destination; with one, a symlink as destination is refused and the copy opens it with `O_NOFOLLOW`. Delete and move act on a link itself, not its target.
+Error codes: `ACTION_MISSING`, `SOURCE_PATH_MISSING`, `DESTINATION_PATH_MISSING`, `INVALID_ACTION`,
+`NOT_REGULAR_FILE`, `SYMLINK_NOT_ALLOWED`, `PROTECTED_PATH`, and native codes such as `ENOENT` (a
+missing file, also for a delete). A cross-device move stopped by a redeploy fails with
+`NODE_CLOSING` and keeps the source.
 
-Dynamic copy example:
+### Advanced (all nodes)
 
-```js
-msg.file = {
-    action: 'copy',
-    source: '/tmp/source.txt',
-    destination: '/tmp/archive/source.txt',
-};
-return msg;
-```
+Also applies with Load configuration from msg.file; msg cannot change it.
 
-Dynamic delete example:
+| Option                      | Default           | Description                                                                                                                                                                                                                    |
+| --------------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Base directory              | empty             | Relative paths resolve against it, and every path must stay inside it, also after symlinks are resolved (`PATH_OUTSIDE_BASE`; `BASE_DIR_INVALID` when it is missing). A symlink as write, copy or move destination is refused. |
+| Max file size (MiB)         | `100` (file-read) | A larger file fails with `FILE_TOO_LARGE` before it is read, also when it grows while it is read. `0` means no limit.                                                                                                          |
+| Allow Windows network paths | off               | Windows only: UNC paths (`\\server\share`) fail with `UNC_PATH_NOT_ALLOWED` unless enabled. Device paths (`\\?\`, `\\.\`, `NUL`, `COM1`, …) always fail.                                                                       |
 
-```js
-msg.file = {
-    action: 'delete',
-    source: '/tmp/source.txt',
-};
-return msg;
-```
+## Security
 
-### Limits and access (all nodes)
+- **Paths are not sandboxed by default.** With Load configuration from msg.file, or a path typed
+  `msg` or `jsonata`, a message can read, write, copy, move or delete any file the Node-RED account
+  can access, for example `flows_cred.json`, `settings.js` or `~/.ssh/authorized_keys`. Set **Base
+  directory** whenever paths come from untrusted data, and do not give untrusted parties write
+  access to the base directory itself: a folder swapped for a symlink between check and operation is
+  not detected.
+- FIFOs, sockets and devices are refused (`NOT_REGULAR_FILE`, without opening them) when the path
+  comes from msg, context or JSONata, or lies inside a base directory. Paths typed as a string or
+  `env` keep working with them, e.g. `/dev/null` or a FIFO with a reader.
+- Without a base directory, a write or copy follows a symlink at the destination. Delete and move act
+  on the link itself.
+- file-transfer refuses to move the filesystem root, the home directory, the working directory, the
+  Node-RED user directory or a directory that contains one of them (`PROTECTED_PATH`).
+- Writes, appends, copies and cross-device moves are not transactional; nothing is rolled back.
 
-These editor options also apply with **Load from msg.file**; msg cannot change them.
+### Upgrade notes
 
-| Option                                       | Nodes     | Default | Effect                                                                                                                                                                                                                                                                                                                                            |
-| -------------------------------------------- | --------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Base directory** (`baseDir`)               | all       | empty   | Empty: no restriction. Set: relative paths resolve against it, and every path must stay inside it, lexically and after `realpath` (of the file for reads, of its parent folder for writes, copies, moves and deletes). Anything else fails with `PATH_OUTSIDE_BASE` before it is touched; a missing base directory fails with `BASE_DIR_INVALID`. |
-| **Max file size (MiB)** (`maxFileSize`)      | file-read | 100     | `read` fails with `FILE_TOO_LARGE` above this size. `0` means no limit.                                                                                                                                                                                                                                                                           |
-| **Allow Windows network paths** (`allowUnc`) | all       | off     | Windows only: UNC paths (`\\server\share`, `//server/share`) fail with `UNC_PATH_NOT_ALLOWED` unless enabled. Device paths (`\\?\`, `\\.\`, `NUL`, `COM1`, …) always fail with `DEVICE_PATH_NOT_ALLOWED`.                                                                                                                                         |
+- file-read limits reads to Max file size (default 100 MiB); set `0` for no limit.
+- FIFOs, sockets and devices from msg, context or JSONata paths are refused; type such paths as a
+  string or `env`.
+- file-read reads asynchronously: a small file can now be sent before a large one that arrived
+  earlier. Serialize the messages when the order matters.
+- Inside a base directory, a read or copy source must still be the checked file when it is opened.
+- Writes and appends open the file non-blocking; regular files behave as before.
+- file-transfer refuses to move protected directories (`PROTECTED_PATH`).
+- Windows UNC paths are refused unless **Allow Windows network paths** is set; device paths always.
+- New optional **Base directory**; empty keeps the old behavior. With it, `msg.file` paths are
+  absolute.
 
-> **Warning:** Without a **Base directory**, **Load from msg.file**, or a path typed `msg` or JSONata, lets the message read, write, copy, move or delete any file the Node-RED user can access, for example `flows_cred.json`, `settings.js` or `~/.ssh/authorized_keys`. Set **Base directory** on every node that receives paths from untrusted data.
+## Examples
 
-## Visual testing
+Import them with **Menu → Import → Examples → @faigle/node-red-contrib-file**. They work under
+`./node-red-examples/file` and create their own sample files. See
+[examples/README.md](examples/README.md).
 
-[Playwright visual tests](test/visual/README.md) cover every example and the worker/configuration editor settings. Use `npm run test:visual:install`, then `npm run test:visual:update` to create and review baselines; `npm run test:visual` compares them and `npm run test:visual:ui` opens the interactive runner. These tests use an isolated editor and never deploy the flows. Tests are available in the source checkout, not the published npm package.
+- `file-read/01 Static read`: read a prepared file.
+- `file-read/02 Dynamic actions`: read, exists and stat from `msg.file`.
+- `file-read/03 Custom target`: the result in a custom Target.
+- `file-read/04 Message source`: the path from the message.
+- `file-write/01 Static write`: write a file.
+- `file-write/02 Append`: append to a file.
+- `file-write/03 Dynamic actions`: write and append from `msg.file`.
+- `file-write/04 Message target`: the destination from the message.
+- `file-write/05 JSONata and flow context`: data from JSONata and flow context.
+- `file-transfer/01 Static copy`: copy a prepared file.
+- `file-transfer/02 Move with setup`: move a prepared file.
+- `file-transfer/03 Dynamic actions`: copy, move and delete from `msg.file`.
+- `file-transfer/04 Message paths`: source and destination from the message.
 
-## Storage Message Protocol (msg.file)
+## License
 
-These nodes share the `msg.file` request vocabulary with the directory nodes and Azure Files nodes. This is a common vocabulary, not a guarantee that every provider has identical results. Existing output routes and filesystem error behavior are preserved.
-
-### Requests and typed fields
-
-Enable **Load from msg.file** to use the following dynamic fields. In this mode, operation fields come from the message; the file-read **Output To** configuration still applies. Otherwise, operation fields come from the editor's typed properties.
-
-| Node          | Action                   | Required dynamic fields           | Optional fields             |
-| ------------- | ------------------------ | --------------------------------- | --------------------------- |
-| file-read     | `read`, `exists`, `stat` | `action`, `path`                  | Combine actions as an array |
-| file-write    | `write`, `append`        | `action`, `path`, `data`          | `createDir`                 |
-| file-transfer | `copy`, `move`           | `action`, `source`, `destination` | `createDir`                 |
-| file-transfer | `delete`                 | `action`, `source`                | Destination is ignored      |
-
-Use exact lowercase action names. A portable read combination is `['read', 'exists', 'stat']`; literal-boolean action objects such as `{read: true, stat: true}` are also supported. Local legacy string parsing matches substrings and can select unintended actions; use exact names or arrays in new flows. Read operations share one success/error outcome, not one output per action.
-
-Dynamic `createDir` does not inherit the editor checkbox; send `true` explicitly when parent creation is wanted. Paths are literal resource paths, not message-property names. Transfer destinations include the target filename.
-
-```js
-// file-read, Load from msg.file enabled; Output To: msg.file
-msg.file = { action: ['read', 'stat'], path: '/data/in/report.txt' };
-return msg;
-```
-
-```js
-// file-write, Load from msg.file enabled
-msg.file = {
-    action: 'write',
-    path: '/data/out/report.txt',
-    data: '', // Empty files are valid.
-    createDir: true,
-};
-return msg;
-```
-
-```js
-// file-transfer, Load from msg.file enabled
-msg.file = {
-    action: 'copy',
-    source: '/data/in/report.txt',
-    destination: '/data/archive/report.txt',
-    createDir: true,
-};
-return msg;
-```
-
-Configured input paths support `msg`, `flow`, `global`, `str`, `jsonata`, and `env`; write data also offers `json` and `bin`. Read output supports `msg`, `flow`, and `global`; it defaults to `msg.file`. Write data defaults to the typed property `msg.file.data`. For the default static `file.data` setting, `msg.file = {}` resolves to an empty string and writes an empty file; omitting `msg.file` entirely instead causes a TypeError with code `DATA_MISSING` and writes nothing. Successful typed resolutions of undefined/null become an empty string. Dynamic `msg.file.data` is read directly: missing data errors, while `null` writes the text `null`. Strings and Buffers are supported; non-Buffer objects are JSON-stringified. Numeric/boolean data, whether resolved from a typed field or supplied dynamically, is rejected by the local filesystem API with `ERR_INVALID_ARG_TYPE`, unlike Azure's scalar-to-string conversion. Empty string and zero-length Buffer are valid.
-
-#### Typed-input reference
-
-Defaults below describe newly configured editor nodes, not migrations of older saved flows.
-
-| Node            | Field                | Offered types                                                   | Editor default     |
-| --------------- | -------------------- | --------------------------------------------------------------- | ------------------ |
-| `file-read`     | `source`             | `msg`, `flow`, `global`, `str`, `jsonata`, `env`                | `str`, empty       |
-| `file-read`     | `target` (Output To) | `msg`, `flow`, `global`                                         | `msg`, `file`      |
-| `file-write`    | `target` (File name) | `msg`, `flow`, `global`, `str`, `jsonata`, `env`                | `str`, empty       |
-| `file-write`    | `data`               | `msg`, `flow`, `global`, `str`, `json`, `bin`, `jsonata`, `env` | `msg`, `file.data` |
-| `file-transfer` | `source`             | `msg`, `flow`, `global`, `str`, `jsonata`, `env`                | `str`, empty       |
-| `file-transfer` | `destination`        | `msg`, `flow`, `global`, `str`, `jsonata`, `env`                | `str`, empty       |
-
-For write data, a `json` object or array is serialized to JSON text; a JSON string literal such as `"plain"` writes the plain string. A `bin` literal such as `[0,255,104]` writes those bytes. JSON numbers and booleans are not converted to text. A successfully evaluated JSON `null` becomes an empty string through the property helper and writes an empty file; this differs from direct dynamic `msg.file.data: null`, which writes `null` as described above.
-
-For `flow` and `global`, Node-RED's encoded key syntax can select a named context store, for example `#:(storeName)::result`. The store must be configured in Node-RED; availability and persistence depend on that backend.
-
-**Saved-flow compatibility:** Existing field names, saved type defaults and runtime value fallbacks remain. The data widget's declared fallback now agrees with its existing `msg` saved/runtime default; an explicit saved `str` setting is not changed. Missing or empty static `data` still falls back to `file.data`.
-
-Active fields now reject unoffered type tags before property evaluation or filesystem work. This intentionally rejects some hand-edited or imported configurations that previously worked. Static fields bypassed by **Load from msg.file** are not checked, but file-read's output routing remains active. A static delete's destination type is not checked, although the existing implementation still evaluates the configured destination value. These are type-tag checks, not a filesystem sandbox or a guarantee that a later context write succeeds.
-
-### Outputs
-
-Common metadata contains `filetype`, normalized `path`, `dir`, `base`, `name`, and `ext`.
-
-- **Read:** merges metadata and requested `data` (Buffer), `exists` (boolean), or `stats` (native `fs.Stats`) into the configured output property. It does not force data into `msg.payload` or force metadata into `msg.file` when another target is selected.
-- **Write/append:** merges path metadata into `msg.file`, preserving other message fields.
-- **Copy/move:** merges metadata plus `action`, `source`, `destination`; `path` is the destination. When normalized source and destination are identical, the node forwards the message unchanged without checking whether the source exists.
-- **Delete:** success merges source metadata, sets `destination: null`, and sets `msg.payload = true`. A missing source is an error, unlike Azure Files' delete-if-exists result.
-
-For compatibility, file-transfer's same-path no-op occurs before checking whether a non-delete action is supported; such a no-op performs no storage operation. Other unknown mutation actions error before creating parents.
-
-Merges preserve custom fields and can retain results from earlier operations. Only fields requested and computed by the current operation should be treated as fresh results. File stats include native methods and are not equivalent to Azure's plain metadata object.
-
-### Errors and operational boundaries
-
-Errors go to Node-RED's error/Catch mechanism rather than the normal output. The original message accompanies input failures. `msg.error.code` identifies missing action/path/data and invalid mutation actions; native filesystem codes are preserved, while other evaluation errors may remain uncoded. Adding validation codes does not change their existing Status-node text. A Status node observes status text separately; it is not a substitute for Catch error handling.
-
-| Condition                                                   | Current result                                                                                                                                                                                              |
-| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Exists-only request for a missing file                      | Success, `exists: false`                                                                                                                                                                                    |
-| Read/stat request for a missing file                        | Error, normally `ENOENT`; no normal output                                                                                                                                                                  |
-| Delete request for a missing file                           | Error, normally `ENOENT`                                                                                                                                                                                    |
-| Filesystem permission failure                               | Native error such as `EACCES` or `EPERM`; exists-only can return false instead                                                                                                                              |
-| Missing dynamic action/path/data or unknown mutation action | `ACTION_MISSING`, `SOURCE_PATH_MISSING`, `TARGET_PATH_MISSING`, `DESTINATION_PATH_MISSING`, `DATA_MISSING` or `INVALID_ACTION`, as applicable; unknown mutation actions are rejected before parent creation |
-| Default static `file.data` with no `msg.file` object        | TypeError with `DATA_MISSING`; no file written; status remains `Configuration error`                                                                                                                        |
-| Unrecognized read token                                     | Legacy parser may perform no actions and forward metadata; use documented tokens                                                                                                                            |
-| Non-string file-read path                                   | `INVALID_PATH`; falsy path values are reported as missing                                                                                                                                                   |
-| Unsupported active path/data type                           | `INVALID_CONFIGURATION`; no filesystem operation starts                                                                                                                                                     |
-| Unsupported file-read output type                           | Uncoded `Unsupported target property type: ...` error before reading the file                                                                                                                               |
-| Typed output/context failure                                | Error; a storage operation may already have happened                                                                                                                                                        |
-
-Paths use the host operating system's `path.normalize`. Relative paths, absolute paths and dot segments are allowed; significant spaces are not trimmed. **Without a Base directory this is not a filesystem sandbox.** Set **Base directory** for untrusted paths, restrict the runtime account's permissions, and avoid directing writable input at sensitive files. Inside a base directory, symlinks that lead out of it are refused; a race in which someone swaps a checked parent folder or a read source for a symlink between the check and the operation is not prevented, so do not give untrusted parties write access to the base directory itself.
-
-| Condition                                                  | Result                                              |
-| ---------------------------------------------------------- | --------------------------------------------------- |
-| Path outside the **Base directory** (also via symlink)     | `PATH_OUTSIDE_BASE`; nothing is touched             |
-| **Base directory** missing or unreadable                   | `BASE_DIR_INVALID`                                  |
-| Write/copy/move destination is a symlink inside a base dir | `SYMLINK_NOT_ALLOWED`                               |
-| FIFO, socket or device named by msg (read, write, copy)    | `NOT_REGULAR_FILE`; the file is not opened          |
-| File larger than **Max file size**                         | `FILE_TOO_LARGE`; the file is not read (or stopped) |
-| Move of a protected directory                              | `PROTECTED_PATH`                                    |
-| Windows UNC / device path                                  | `UNC_PATH_NOT_ALLOWED` / `DEVICE_PATH_NOT_ALLOWED`  |
-
-file-write and file-transfer show the error code as status text for these refusals; file-read shows the message.
-
-Writes, appends, copies and cross-device moves are not transactional. A failed operation may have changed the destination; inspect it before retrying. Cross-device move falls back to copy followed by source deletion. Do not assume an error means nothing was written, or automatically retry an append. The nodes do not coordinate concurrent writers.
-
-### Shutdown
-
-When a node closes while resolving configured paths or data, it starts no filesystem operation after those reads settle. File-read also checks before starting its configured output write, and a read in progress stops at its next chunk. Late continuations normally finish the input quietly, without a new output message, status update or error report. A blocked cross-device move fallback reports an error instead, as described below.
-
-Already-started filesystem and context operations are not cancelled or rolled back. A write, append, copy, deletion or context update may still take effect after close even though no normal result is forwarded. Do not infer from silence that an operation did not happen, or automatically retry a write or append.
-
-**Cross-device file move:** the `EXDEV` fallback copies the file and then deletes its source. If close is observed before starting the copy, or when the copy callback arrives before source deletion has started, the node stops the fallback and reports `NODE_CLOSING` without a status update. If that copy callback reports a filesystem error, its original error is reported instead. Source deletion does not start after this stop, but the copy may already have created, overwritten or partially changed the destination.
-
-If source deletion had already started when close occurred, it cannot be undone; its late callback follows the ordinary quiet-completion behavior. The source-preservation guarantee applies only when deletion has not started. Inspect both paths before retrying a cross-device move; shutdown is not a transactional rollback.
-
-## Security changes
-
-Behavior changes from the 2026-11-04 security fixes, each with a migration hint:
-
-- **file-read limits reads to Max file size (default 100 MiB)** and fails with `FILE_TOO_LARGE`. Migration: raise **Max file size** for larger files, or set `0` for no limit.
-- **FIFOs, sockets and devices named by msg are refused** (`NOT_REGULAR_FILE`) as read sources, write and append targets, and copy sources or destinations, including the copy step of a cross-device move. "Named by msg" means dynamic mode, a path typed `msg`, `flow`, `global` or JSONata, or any path inside a **Base directory**. Paths typed as a string or `env` keep the old behavior. Migration: type such paths as a string or `env`, or read pipes and devices with a dedicated node.
-- **file-read reads asynchronously** instead of with `readFileSync`; data and errors are unchanged, but a small file can now be output before a large one that arrived earlier (before, outputs kept the input order). Migration: when the order matters, serialize the messages (for example one at a time with a delay node in rate-limit mode, or a queue), or sort downstream.
-- **Inside a Base directory, a read or copy source must still be the checked file when it is opened** (`PATH_OUTSIDE_BASE` otherwise). Migration: none.
-- **Writes and appends use numeric open flags with `O_NONBLOCK`**; regular files behave as before. Migration: none.
-- **file-transfer refuses to move protected directories** (filesystem root, home, working directory, Node-RED user directory and their parents) with `PROTECTED_PATH`. Migration: move a subdirectory instead.
-- **Windows UNC paths are refused** by default (`UNC_PATH_NOT_ALLOWED`) and device paths always (`DEVICE_PATH_NOT_ALLOWED`). Migration: enable **Allow Windows network paths** on nodes that use `\\server\share`; use drive paths instead of `\\?\` paths.
-- **New optional Base directory.** Migration: none; empty keeps the old behavior. Set it on every node that receives paths from untrusted data. With it, paths in `msg.file` output are absolute, and symlinks as write destinations are refused.
+MIT

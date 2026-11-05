@@ -1,176 +1,28 @@
 'use strict';
 
-// Security audit tests (see audit/file-SECURITY-AUDIT.md in the development workspace). `[open]` tests assert the desired behavior of an
-// open finding and are pending until the code is fixed; `[guard]` tests pin verified-secure
-// behavior. Every filesystem path used here lives in a fresh fs.mkdtemp sandbox under os.tmpdir().
-// The file nodes get a confining `fs`: any call whose path argument resolves outside the sandbox
-// is recorded and rejected before the real function runs. A blocking read or open of a FIFO is
-// recorded and rejected the same way, so no test can hang on one, and so is any read of a device
-// other than /dev/null (such as /dev/zero), so no test can read without bound even against
-// regressed code. A test may register a FIFO it holds a reader for in `jail.fifoReaders`, and may
-// set `jail.before(name, args)` to act just before a call runs (to simulate a race).
+// Security tests, by finding ID. `[fixed]` tests pin the behavior of a fixed finding; `[guard]` tests
+// pin verified-secure behavior. The file nodes use a sandboxed fs (see helpers/sandbox.js): a call
+// outside the sandbox, a blocking open of a FIFO and a read of a device other than /dev/null are
+// recorded and rejected before the real function runs, so no test can escape, hang or read without
+// bound, even against regressed code.
 
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const Module = require('node:module');
 const { execFileSync } = require('node:child_process');
 const helper = require('node-red-node-test-helper');
 const { trigger } = require('./helpers/harness');
+const { loadConfined, startSandbox, endSandbox, confinedFs } = require('./helpers/sandbox');
 const guard = require('../src/lib/path-guard.js');
 
 helper.init(require.resolve('node-red'));
 
 const SRC = path.join(__dirname, '../src');
 
-// --- confining fs -------------------------------------------------------------------------------
-
-const TWO_PATHS = new Set(['copyFile', 'cp', 'rename', 'link']);
-// Functions that block on a FIFO without a peer (open without O_NONBLOCK, then read until EOF).
-const BLOCKING_ON_FIFO = new Set([
-    'readFile',
-    'createReadStream',
-    'open',
-    'writeFile',
-    'appendFile',
-]);
-let jail = null; // { root, calls: [{ name, paths, outside, fifo, device, args }], fifoReaders, before }
-
-function baseName(name) {
-    return name.replace(/^promises\./, '').replace(/Sync$/, '');
-}
-
-function pathArgs(name, args) {
-    const base = baseName(name);
-    if (TWO_PATHS.has(base)) return args.slice(0, 2);
-    if (base === 'symlink') return args.slice(1, 2);
-    return args.slice(0, 1);
-}
-
-function isFifo(p) {
-    try {
-        return fs.statSync(p).isFIFO();
-    } catch {
-        return false;
-    }
-}
-
-function isDevice(p) {
-    try {
-        const stats = fs.statSync(p);
-        return stats.isCharacterDevice() || stats.isBlockDevice();
-    } catch {
-        return false;
-    }
-}
-
-function isReadOnly(flags) {
-    if (flags === undefined || flags === null) return true;
-    if (typeof flags === 'number') return (flags & 3) === fs.constants.O_RDONLY;
-    return /^(r|rs|sr)$/.test(String(flags));
-}
-
-// Any call that reads a device other than /dev/null (endless streams such as /dev/zero).
-function readsDevice(name, args, paths) {
-    const base = baseName(name);
-    const reads =
-        ['readFile', 'createReadStream', 'copyFile'].includes(base) ||
-        (base === 'open' && isReadOnly(args[1]));
-    if (!reads || !paths[0] || !isDevice(paths[0])) return false;
-    try {
-        return fs.realpathSync(paths[0]) !== '/dev/null';
-    } catch {
-        return true;
-    }
-}
-
-function writeFlags(name, args) {
-    const base = baseName(name);
-    if (base === 'open') return args[1];
-    if (base === 'writeFile' || base === 'appendFile') return (args[2] || {}).flag;
-    return undefined;
-}
-
-function opensFifoBlocking(name, args, paths) {
-    const base = baseName(name);
-    if (base === 'copyFile') return isFifo(paths[0]);
-    if (!BLOCKING_ON_FIFO.has(base) || !paths[0] || !isFifo(paths[0])) return false;
-    const flags = writeFlags(name, args);
-    if (typeof flags === 'number' && flags & fs.constants.O_NONBLOCK) return false;
-    // Writing to a FIFO whose reader the test holds open does not block.
-    const writes =
-        base === 'writeFile' || base === 'appendFile' || (base === 'open' && !isReadOnly(flags));
-    return !(writes && jail.fifoReaders && jail.fifoReaders.has(paths[0]));
-}
-
-function confine(name, real) {
-    const wrapped = function (...args) {
-        if (!jail) throw new Error(`fs.${name} called outside a security test`);
-        const paths = pathArgs(name, args)
-            .filter((p) => typeof p === 'string' || Buffer.isBuffer(p) || p instanceof URL)
-            .map((p) => path.resolve(Buffer.isBuffer(p) ? p.toString() : String(p)));
-        const outside = paths.some((p) => p !== jail.root && !p.startsWith(jail.root + path.sep));
-        const fifo = !outside && opensFifoBlocking(name, args, paths);
-        const device = !outside && !fifo && readsDevice(name, args, paths);
-        jail.calls.push({ name, paths, outside, fifo, device, args });
-        if (outside || fifo || device) {
-            const why = outside
-                ? 'outside the sandbox'
-                : fifo
-                  ? 'would block on a FIFO'
-                  : 'would read a device';
-            const err = new Error(`fs.${name} ${why}: ${paths.join(', ')}`);
-            err.code = outside ? 'ESANDBOX' : fifo ? 'EFIFOBLOCK' : 'EDEVICE';
-            throw err;
-        }
-        if (jail.before) jail.before(name, args);
-        return real(...args);
-    };
-    if (typeof real.native === 'function') wrapped.native = confine(`${name}.native`, real.native);
-    return wrapped;
-}
-
-function confinedModule(real, prefix) {
-    return new Proxy(real, {
-        get(target, prop) {
-            const value = Reflect.get(target, prop);
-            if (prop === 'promises' && !prefix) return confinedPromises;
-            if (typeof value !== 'function' || !/^[a-z]/.test(String(prop))) return value;
-            return confine(`${prefix}${String(prop)}`, value.bind(target));
-        },
-    });
-}
-
-const confinedPromises = confinedModule(fs.promises, 'promises.');
-const confinedFs = confinedModule(fs, '');
-
-function loadConfined(file) {
-    const filename = require.resolve(file);
-    const mod = new Module(filename, module);
-    mod.filename = filename;
-    const load = Module.createRequire(filename);
-    mod.require = (id) => {
-        const bare = id.replace(/^node:/, '');
-        if (bare === 'fs') return confinedFs;
-        if (bare === 'fs/promises') return confinedPromises;
-        return load(id);
-    };
-    mod._compile(fs.readFileSync(filename, 'utf8'), filename);
-    return mod.exports;
-}
-
-const fileReadNode = loadConfined('../src/file-read.js');
-const fileWriteNode = loadConfined('../src/file-write.js');
-const fileTransferNode = loadConfined('../src/file-transfer.js');
-
-function helpText(file, type) {
-    const html = fs.readFileSync(path.join(SRC, file), 'utf8');
-    const match = html.match(
-        new RegExp(`<script type="text/markdown" data-help-name="${type}">([\\s\\S]*?)</script>`),
-    );
-    return match[1];
-}
+const fileReadNode = loadConfined('file-read.js');
+const fileWriteNode = loadConfined('file-write.js');
+const fileTransferNode = loadConfined('file-transfer.js');
 
 // --- flows --------------------------------------------------------------------------------------
 
@@ -206,22 +58,55 @@ function mkfifo(file, context) {
 describe('security (file nodes)', function () {
     this.timeout(10000);
 
+    let jail;
     let sandbox;
 
     beforeEach(function (done) {
-        sandbox = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'file-security-')));
-        jail = { root: sandbox, calls: [] };
+        jail = startSandbox('file-security-');
+        sandbox = jail.root;
         helper.startServer(done);
     });
 
-    afterEach(function (done) {
-        helper.unload().then(() =>
-            helper.stopServer(() => {
-                jail = null;
-                fs.rmSync(sandbox, { recursive: true, force: true });
-                done();
-            }),
-        );
+    afterEach(async function () {
+        await helper.unload();
+        await new Promise((resolve) => helper.stopServer(resolve));
+        endSandbox();
+    });
+
+    it('control: the sandboxed fs refuses paths outside it, blocking FIFO opens and device reads', function () {
+        const fifo = path.join(sandbox, 'pipe');
+        const zero = path.join(sandbox, 'zero');
+        try {
+            execFileSync('mkfifo', [fifo]);
+        } catch {
+            // No mkfifo on this platform: the FIFO case is not checked.
+        }
+        if (fs.existsSync('/dev/zero')) fs.symlinkSync('/dev/zero', zero);
+        const outside = path.join(os.tmpdir(), 'outside');
+        // Spies stand in for the real functions, so even a regressed sandbox performs no I/O.
+        const real = { readFileSync: fs.readFileSync, renameSync: fs.renameSync };
+        const reached = [];
+        fs.readFileSync = () => reached.push('readFileSync');
+        fs.renameSync = () => reached.push('renameSync');
+        try {
+            assert.throws(() => confinedFs.readFileSync(outside), { code: 'ESANDBOX' });
+            assert.throws(() => confinedFs.renameSync(path.join(sandbox, 'a'), outside), {
+                code: 'ESANDBOX',
+            });
+            if (fs.existsSync(fifo)) {
+                assert.throws(() => confinedFs.readFileSync(fifo), { code: 'EFIFOBLOCK' });
+            }
+            if (fs.existsSync(zero)) {
+                assert.throws(() => confinedFs.readFileSync(zero), { code: 'EDEVICE' });
+            }
+        } finally {
+            Object.assign(fs, real);
+        }
+        assert.deepEqual(reached, []);
+        endSandbox();
+        assert.throws(() => confinedFs.existsSync(path.join(sandbox, 'x')), /outside a sandbox/);
+        jail = startSandbox('file-security-');
+        sandbox = jail.root;
     });
 
     function put(name, content) {
@@ -232,18 +117,6 @@ describe('security (file nodes)', function () {
     }
 
     describe('path traversal', function () {
-        // SEC-FILE-01: before the fix the sidebar help never said that dynamic mode lets msg name any
-        // path (only the README did).
-        it('SEC-FILE-01 [fixed] the help of every node warns that msg-supplied paths are not sandboxed', function () {
-            for (const type of ['file-read', 'file-write', 'file-transfer']) {
-                assert.match(
-                    helpText(`${type}.html`, type),
-                    /sandbox|untrusted|any (file|path|directory)/i,
-                    `${type} help has no warning`,
-                );
-            }
-        });
-
         it('SEC-FILE-06 [guard] dynamic mode uses msg.file.path literally; msg cannot select a typed-input type', async function () {
             const literal = put("$env('HOME')", 'literal');
             await helper.load(fileReadNode, flow('file-read', DYNAMIC));
@@ -379,12 +252,7 @@ describe('security (file nodes)', function () {
         // blocked the event loop until a writer appeared and then read without bound (the same
         // happened for /dev/zero or /dev/urandom); the confining fs rejected the call instead.
         it('SEC-FILE-02 [fixed] file-read refuses a non-regular file (FIFO) without opening it for reading', async function () {
-            const fifo = path.join(sandbox, 'pipe');
-            try {
-                execFileSync('mkfifo', [fifo]);
-            } catch {
-                this.skip();
-            }
+            const fifo = mkfifo(path.join(sandbox, 'pipe'), this);
             await helper.load(fileReadNode, flow('file-read', DYNAMIC));
             const result = await trigger(helper, 'n1', 'out', {
                 file: { action: 'read', path: fifo },
@@ -900,11 +768,13 @@ describe('security (file nodes)', function () {
             // Just before the node opens the checked file, it is replaced by a link to the secret.
             const swapBeforeOpen = () => {
                 let swapped = false;
-                jail.before = (name, args) => {
-                    if (swapped || name !== 'promises.open' || args[0] !== target) return;
-                    swapped = true;
-                    fs.unlinkSync(target);
-                    fs.symlinkSync(secret, target);
+                jail.around = (name, args, run) => {
+                    if (!swapped && name === 'promises.open' && args[0] === target) {
+                        swapped = true;
+                        fs.unlinkSync(target);
+                        fs.symlinkSync(secret, target);
+                    }
+                    return run(args);
                 };
             };
             await helper.load(
@@ -936,7 +806,6 @@ describe('security (file nodes)', function () {
             });
             assert.equal(copied.err && copied.err.code, 'PATH_OUTSIDE_BASE');
             assert.equal(fs.existsSync(path.join(base, 'copy.txt')), false);
-            jail.before = null;
         });
     });
 

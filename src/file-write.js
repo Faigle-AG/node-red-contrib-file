@@ -1,5 +1,5 @@
-// The types each typed field offers in the editor (Phase 2.9). A configured type outside these
-// fails clearly before anything is read or changed.
+// The types each typed field offers in the editor. A configured type outside these fails clearly
+// before anything is read or changed.
 const TYPES = {
     target: ['msg', 'flow', 'global', 'str', 'jsonata', 'env'],
     data: ['msg', 'flow', 'global', 'str', 'json', 'bin', 'jsonata', 'env'],

@@ -62,20 +62,16 @@ function lastStatusText(result) {
     return last ? last.text : undefined;
 }
 
-// Resolves with the messages a node emits within `ms` (for nodes without an input port).
-function collect(helper, outputId, ms) {
-    const output = helper.getNode(outputId);
-    const messages = [];
-    const onOutput = (msg) => messages.push(msg);
-    output.on('input', onOutput);
-    return new Promise((resolve) =>
-        setTimeout(() => {
-            output.removeListener('input', onOutput);
-            resolve(messages);
-        }, ms),
-    );
+function deferred() {
+    let resolve, reject;
+    const promise = new Promise((a, b) => {
+        resolve = a;
+        reject = b;
+    });
+    return { promise, resolve, reject };
 }
 
-const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+// Lets awaited continuations, fs callbacks and the helper's nextTick call events run.
+const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
 
-module.exports = { trigger, lastStatusText, collect, delay };
+module.exports = { trigger, lastStatusText, deferred, settle };
