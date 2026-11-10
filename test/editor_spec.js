@@ -6,7 +6,7 @@ const { loadEditor } = require('./helpers/editor');
 // Topic colour from the shared palette: File Storage (Soft Tan).
 const COLOR = '#DEB887';
 
-// Main-dialog fields of each editor before the security fixes (commit db662d0), in order.
+// Main-dialog fields in order, including the optional operation-result targets.
 const BASELINE_FIELDS = {
     'file-read': [
         'name',
@@ -28,6 +28,8 @@ const BASELINE_FIELDS = {
         'data',
         'dataType',
         'createDir',
+        'output',
+        'outputType',
     ],
     'file-transfer': [
         'name',
@@ -38,6 +40,8 @@ const BASELINE_FIELDS = {
         'destination',
         'destinationType',
         'createDir',
+        'target',
+        'targetType',
     ],
 };
 
@@ -46,7 +50,7 @@ const BASELINE_FIELDS = {
 // value for each, and what the help's Advanced section must mention.
 const SAFETY_OPTIONS = {
     'file-read': {
-        defaults: { baseDir: '', maxFileSize: 100, allowUnc: false },
+        defaults: { baseDir: '', maxFileSize: 16, allowUnc: false },
         changed: { baseDir: '/data', maxFileSize: 0, allowUnc: true },
         help: [
             /Base directory/,
@@ -135,7 +139,7 @@ describe('file editors', function () {
                 );
             });
 
-            it('keeps the main dialog as before the security fixes and adds no warning rows', function () {
+            it('keeps operation/output controls in the main dialog and adds no warning rows', function () {
                 const { main, after } = dialogParts(html, type);
                 assert.deepEqual(fieldIds(main), BASELINE_FIELDS[type]);
                 assert.deepEqual(fieldIds(after), [], 'Advanced is the last part of the dialog');

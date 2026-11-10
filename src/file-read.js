@@ -6,7 +6,7 @@ const TYPES = {
 };
 
 // Default for "Max file size", in MiB (SEC-FILE-02).
-const DEFAULT_MAX_FILE_SIZE_MIB = 100;
+const DEFAULT_MAX_FILE_SIZE_MIB = 16;
 // Bytes requested per read call.
 const READ_CHUNK = 1024 * 1024;
 
@@ -16,6 +16,7 @@ module.exports = function (RED) {
     const { extendNode } = require('@faigle/node-red-runtime-utils')(RED);
     const guard = require('./lib/path-guard');
     const { createError } = guard;
+    const { targetValue, validateTarget, writeTarget } = require('./lib/output')(RED);
 
     function FileReadNode(config) {
         RED.nodes.createNode(this, config);
@@ -25,7 +26,7 @@ module.exports = function (RED) {
         this.actionStat = config.actionStat;
         this.source = config.source;
         this.sourceType = config.sourceType || 'str';
-        this.target = config.target || 'file';
+        this.target = targetValue(config.target);
         this.targetType = config.targetType || 'msg';
         // Editor-only safety settings; msg cannot change them.
         this.baseDir = guard.resolveBase(config.baseDir);
@@ -98,6 +99,7 @@ module.exports = function (RED) {
                 if (done) done();
             };
             try {
+                if (closing) return finishClosed();
                 // Dynamic mode ignores the static source, so its type is not checked there.
                 if (!node.dynamic && !TYPES.source.includes(node.sourceType)) {
                     throw createError(
@@ -105,9 +107,7 @@ module.exports = function (RED) {
                         'INVALID_CONFIGURATION',
                     );
                 }
-                if (!TYPES.target.includes(node.targetType)) {
-                    throw new Error(`Unsupported target property type: ${node.targetType}`);
-                }
+                validateTarget(node.target, node.targetType);
 
                 let sourcePathRaw;
                 let runRead;
@@ -197,12 +197,9 @@ module.exports = function (RED) {
                     acts.push('Stat');
                 }
 
-                const currentTargetValue =
-                    (await node.getTypedProperty(node.target, node.targetType, msg)) || {};
-                if (closing) return finishClosed();
-                await node.setTypedProperty(node.target, node.targetType, msg, {
-                    ...currentTargetValue,
-                    ...file,
+                await writeTarget(node, node.target, node.targetType, msg, file, {
+                    merge: true,
+                    isClosing: () => closing,
                 });
                 if (closing) return finishClosed();
 

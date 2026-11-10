@@ -4,7 +4,7 @@
         "type": "comment",
         "name": "04 Message source",
         "info": "Creates its own sample, then reads it. Static mode uses the selected typed fields; dynamic mode reads msg.file. The file data is a Buffer.\n\nDeploy, then click the numbered Inject buttons in order. Results appear in Debug. Nothing is written until you click. Paths are relative to Node-RED's working directory; no repository checkout or environment variables are needed. Only use the example folder for disposable data. Writes replace their sample files. Cleanup: remove ./node-red-examples/file/read-4 when finished.",
-        "x": 220,
+        "x": 170,
         "y": 40,
         "wires": []
     },
@@ -24,13 +24,9 @@
         "once": false,
         "onceDelay": 0.1,
         "topic": "",
-        "x": 160,
-        "y": 120,
-        "wires": [
-            [
-                "31d483223b41b27d"
-            ]
-        ]
+        "x": 190,
+        "y": 80,
+        "wires": [["31d483223b41b27d"]]
     },
     {
         "id": "31d483223b41b27d",
@@ -43,13 +39,11 @@
         "data": "Hello from Node-RED!\n",
         "dataType": "str",
         "createDir": true,
-        "x": 440,
-        "y": 120,
-        "wires": [
-            [
-                "18ed74a0eac05920"
-            ]
-        ]
+        "x": 430,
+        "y": 80,
+        "wires": [["18ed74a0eac05920"]],
+        "output": "file",
+        "outputType": "msg"
     },
     {
         "id": "18ed74a0eac05920",
@@ -63,13 +57,10 @@
         "actionRead": true,
         "actionExists": true,
         "actionStat": true,
-        "x": 740,
-        "y": 120,
-        "wires": [
-            [
-                "573f1c3c892c1135"
-            ]
-        ]
+        "x": 650,
+        "y": 80,
+        "wires": [["573f1c3c892c1135"]],
+        "maxFileSize": 16
     },
     {
         "id": "573f1c3c892c1135",
@@ -81,8 +72,8 @@
         "tostatus": false,
         "complete": "file",
         "targetType": "msg",
-        "x": 1000,
-        "y": 120,
+        "x": 840,
+        "y": 80,
         "wires": []
     }
 ]

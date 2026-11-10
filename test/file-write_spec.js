@@ -17,7 +17,7 @@ describe('file-write node', function () {
     // Loads file-write (n1) wired to a helper output node (out).
     function load(config) {
         return helper.load(fileWriteNode, [
-            { id: 'n1', type: 'file-write', wires: [['out']], ...config },
+            { id: 'n1', type: 'file-write', output: 'file', wires: [['out']], ...config },
             { id: 'out', type: 'helper' },
         ]);
     }
@@ -48,6 +48,8 @@ describe('file-write node', function () {
         assert.equal(fs.readFileSync(target, 'utf8'), 'hello\n');
         assert.deepEqual(result.msg.file, {
             filetype: 'file',
+            action: 'write',
+            success: true,
             path: target,
             dir: workDir,
             name: 'write',

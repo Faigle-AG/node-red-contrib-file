@@ -2,9 +2,9 @@
     {
         "id": "cdfee4b095b007a2",
         "type": "comment",
-        "name": "JSONata data and flow output",
+        "name": "05 JSONata and flow context",
         "info": "JSONata constructs an object from msg.payload. file-write serializes it as JSON. file-read stores the result in flow.lastFile; Change copies it to msg.result for Debug.\n\nDeploy, then click the numbered Inject buttons in order. Results appear in Debug. Nothing is written until you click. Paths are relative to Node-RED's working directory; no repository checkout or environment variables are needed. Only use the example folder for disposable data. Writes replace their sample files. Cleanup: remove ./node-red-examples/file/typed when finished.",
-        "x": 220,
+        "x": 200,
         "y": 40,
         "wires": []
     },
@@ -24,13 +24,9 @@
         "once": false,
         "onceDelay": 0.1,
         "topic": "",
-        "x": 160,
-        "y": 120,
-        "wires": [
-            [
-                "0c25a4d26efcc617"
-            ]
-        ]
+        "x": 180,
+        "y": 80,
+        "wires": [["0c25a4d26efcc617"]]
     },
     {
         "id": "0c25a4d26efcc617",
@@ -43,13 +39,11 @@
         "data": "{\"name\": payload.name, \"count\": payload.count + 1}",
         "dataType": "jsonata",
         "createDir": true,
-        "x": 440,
-        "y": 120,
-        "wires": [
-            [
-                "ec841f9458792efa"
-            ]
-        ]
+        "x": 410,
+        "y": 80,
+        "wires": [["ec841f9458792efa"]],
+        "output": "file",
+        "outputType": "msg"
     },
     {
         "id": "ec841f9458792efa",
@@ -63,13 +57,10 @@
         "actionRead": true,
         "actionExists": true,
         "actionStat": true,
-        "x": 740,
-        "y": 120,
-        "wires": [
-            [
-                "9c0454d9f5cadf69"
-            ]
-        ]
+        "x": 630,
+        "y": 80,
+        "wires": [["9c0454d9f5cadf69"]],
+        "maxFileSize": 16
     },
     {
         "id": "9c0454d9f5cadf69",
@@ -84,13 +75,9 @@
                 "tot": "flow"
             }
         ],
-        "x": 1000,
-        "y": 120,
-        "wires": [
-            [
-                "abc97d0ae70d9f0e"
-            ]
-        ]
+        "x": 850,
+        "y": 80,
+        "wires": [["abc97d0ae70d9f0e"]]
     },
     {
         "id": "abc97d0ae70d9f0e",
@@ -102,8 +89,8 @@
         "tostatus": false,
         "complete": "result",
         "targetType": "msg",
-        "x": 1240,
-        "y": 120,
+        "x": 1050,
+        "y": 80,
         "wires": []
     }
 ]

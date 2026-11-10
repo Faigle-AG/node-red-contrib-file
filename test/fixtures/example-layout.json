@@ -1,0 +1,592 @@
+{
+    "file-read/01 Static read.json": {
+        "columns": [80, 340, 560, 780],
+        "nodes": {
+            "75c2831485fb5be2": {
+                "type": "comment",
+                "name": "01 Static read",
+                "width": 140,
+                "height": 30,
+                "column": 0
+            },
+            "541ba6e3209a74d4": {
+                "type": "inject",
+                "name": "1. Create and read sample",
+                "width": 220,
+                "height": 30,
+                "column": 0
+            },
+            "aae0f19c0ca463e0": {
+                "type": "file-write",
+                "name": "Create sample file",
+                "width": 180,
+                "height": 30,
+                "column": 1
+            },
+            "2faa0c82f052fbe1": {
+                "type": "file-read",
+                "name": "Read sample file",
+                "width": 180,
+                "height": 30,
+                "column": 2
+            },
+            "fca891feeb634cc4": {
+                "type": "debug",
+                "name": "msg.file",
+                "width": 120,
+                "height": 30,
+                "column": 3
+            }
+        }
+    },
+    "file-read/02 Dynamic actions.json": {
+        "columns": [80, 320, 580],
+        "nodes": {
+            "faed969183476ddc": {
+                "type": "comment",
+                "name": "02 Dynamic actions",
+                "width": 180,
+                "height": 30,
+                "column": 0
+            },
+            "5f7ba1e653ba10ff": {
+                "type": "inject",
+                "name": "1. Create sample",
+                "width": 160,
+                "height": 30,
+                "column": 0
+            },
+            "f56076b785df57a1": {
+                "type": "file-write",
+                "name": "Create sample file",
+                "width": 180,
+                "height": 30,
+                "column": 1
+            },
+            "fda454a3bb3fff0a": {
+                "type": "debug",
+                "name": "msg.file",
+                "width": 120,
+                "height": 30,
+                "column": 2
+            },
+            "2f1842b5afce4650": {
+                "type": "file-read",
+                "name": "Actions from msg.file",
+                "width": 200,
+                "height": 30,
+                "column": 1
+            },
+            "82c0f83b6323b812": {
+                "type": "debug",
+                "name": "msg.file",
+                "width": 120,
+                "height": 30,
+                "column": 2
+            },
+            "29df4fd8e378a769": {
+                "type": "inject",
+                "name": "2. Read + exists",
+                "width": 160,
+                "height": 30,
+                "column": 0
+            },
+            "7ee5d036d137bec4": {
+                "type": "inject",
+                "name": "3. Get stat",
+                "width": 120,
+                "height": 30,
+                "column": 0
+            },
+            "af4c5ecfb3dd4baf": {
+                "type": "inject",
+                "name": "4. Check missing file",
+                "width": 180,
+                "height": 30,
+                "column": 0
+            }
+        }
+    },
+    "file-read/03 Custom target.json": {
+        "columns": [80, 340, 560, 780],
+        "nodes": {
+            "4c08e80250d161d8": {
+                "type": "comment",
+                "name": "03 Custom target",
+                "width": 160,
+                "height": 30,
+                "column": 0
+            },
+            "7e1031b6fc138baa": {
+                "type": "inject",
+                "name": "1. Create and read sample",
+                "width": 220,
+                "height": 30,
+                "column": 0
+            },
+            "099489eb984dca32": {
+                "type": "file-write",
+                "name": "Create sample file",
+                "width": 180,
+                "height": 30,
+                "column": 1
+            },
+            "85537d1a922e6d5b": {
+                "type": "file-read",
+                "name": "Read sample file",
+                "width": 180,
+                "height": 30,
+                "column": 2
+            },
+            "3bd728d7aff9d140": {
+                "type": "debug",
+                "name": "msg.result",
+                "width": 140,
+                "height": 30,
+                "column": 3
+            }
+        }
+    },
+    "file-read/04 Message source.json": {
+        "columns": [80, 340, 560, 780],
+        "nodes": {
+            "e4f2156d40aaab24": {
+                "type": "comment",
+                "name": "04 Message source",
+                "width": 180,
+                "height": 30,
+                "column": 0
+            },
+            "d28b888901476820": {
+                "type": "inject",
+                "name": "1. Create and read sample",
+                "width": 220,
+                "height": 30,
+                "column": 0
+            },
+            "31d483223b41b27d": {
+                "type": "file-write",
+                "name": "Create sample file",
+                "width": 180,
+                "height": 30,
+                "column": 1
+            },
+            "18ed74a0eac05920": {
+                "type": "file-read",
+                "name": "Read sample file",
+                "width": 180,
+                "height": 30,
+                "column": 2
+            },
+            "573f1c3c892c1135": {
+                "type": "debug",
+                "name": "msg.file",
+                "width": 120,
+                "height": 30,
+                "column": 3
+            }
+        }
+    },
+    "file-transfer/01 Static copy.json": {
+        "columns": [80, 300, 520, 740],
+        "nodes": {
+            "ccd8913b0de885fd": {
+                "type": "comment",
+                "name": "01 Static copy",
+                "width": 140,
+                "height": 30,
+                "column": 0
+            },
+            "0ae9f73430900755": {
+                "type": "file-transfer",
+                "name": "Copy sample file",
+                "width": 180,
+                "height": 30,
+                "column": 2
+            },
+            "36fe7f8e8518be60": {
+                "type": "inject",
+                "name": "1. Create and copy",
+                "width": 180,
+                "height": 30,
+                "column": 0
+            },
+            "5142499f0bd53fe5": {
+                "type": "file-write",
+                "name": "Create sample file",
+                "width": 180,
+                "height": 30,
+                "column": 1
+            },
+            "be6e463f31e50801": {
+                "type": "debug",
+                "name": "msg.file",
+                "width": 120,
+                "height": 30,
+                "column": 3
+            }
+        }
+    },
+    "file-transfer/02 Move with setup.json": {
+        "columns": [80, 300, 520, 740],
+        "nodes": {
+            "5df6292be6c04244": {
+                "type": "comment",
+                "name": "02 Move with setup",
+                "width": 180,
+                "height": 30,
+                "column": 0
+            },
+            "fc75fe0a1e71aacf": {
+                "type": "file-transfer",
+                "name": "Move sample file",
+                "width": 180,
+                "height": 30,
+                "column": 2
+            },
+            "2d1abf8513d8ac17": {
+                "type": "inject",
+                "name": "1. Create and move",
+                "width": 180,
+                "height": 30,
+                "column": 0
+            },
+            "1ec77c207e4a1e63": {
+                "type": "file-write",
+                "name": "Create sample file",
+                "width": 180,
+                "height": 30,
+                "column": 1
+            },
+            "81f2831e57f2fc72": {
+                "type": "debug",
+                "name": "msg.file",
+                "width": 120,
+                "height": 30,
+                "column": 3
+            }
+        }
+    },
+    "file-transfer/03 Dynamic actions.json": {
+        "columns": [80, 280, 520],
+        "nodes": {
+            "ff1cc26cf8f7e499": {
+                "type": "comment",
+                "name": "03 Dynamic actions",
+                "width": 180,
+                "height": 30,
+                "column": 0
+            },
+            "2a2c703a5c00cbd9": {
+                "type": "inject",
+                "name": "1. Create source",
+                "width": 160,
+                "height": 30,
+                "column": 0
+            },
+            "034c1d7835256570": {
+                "type": "file-write",
+                "name": "Create sample file",
+                "width": 180,
+                "height": 30,
+                "column": 1
+            },
+            "baeb6b955090ce0a": {
+                "type": "debug",
+                "name": "msg.file",
+                "width": 120,
+                "height": 30,
+                "column": 2
+            },
+            "a9b69c9863188468": {
+                "type": "file-transfer",
+                "name": "Actions from msg.file",
+                "width": 200,
+                "height": 30,
+                "column": 1
+            },
+            "9d23a35dbacc7dcd": {
+                "type": "debug",
+                "name": "msg.file",
+                "width": 120,
+                "height": 30,
+                "column": 2
+            },
+            "fbe66cf4e828b1d1": {
+                "type": "inject",
+                "name": "2. copy",
+                "width": 100,
+                "height": 30,
+                "column": 0
+            },
+            "c0c2eb64c105eff8": {
+                "type": "inject",
+                "name": "3. move",
+                "width": 120,
+                "height": 30,
+                "column": 0
+            },
+            "0ed32c8d65e68315": {
+                "type": "inject",
+                "name": "4. delete",
+                "width": 120,
+                "height": 30,
+                "column": 0
+            }
+        }
+    },
+    "file-transfer/04 Message paths.json": {
+        "columns": [80, 300, 520, 740],
+        "nodes": {
+            "c6c405580b601127": {
+                "type": "comment",
+                "name": "04 Message paths",
+                "width": 180,
+                "height": 30,
+                "column": 0
+            },
+            "e3438a9781f9442b": {
+                "type": "file-transfer",
+                "name": "Copy sample file",
+                "width": 180,
+                "height": 30,
+                "column": 2
+            },
+            "c9679da4778b0dca": {
+                "type": "inject",
+                "name": "1. Create and copy",
+                "width": 180,
+                "height": 30,
+                "column": 0
+            },
+            "92b2f0c7f7be858d": {
+                "type": "file-write",
+                "name": "Create sample file",
+                "width": 180,
+                "height": 30,
+                "column": 1
+            },
+            "514c882ff638fc24": {
+                "type": "debug",
+                "name": "msg.file",
+                "width": 120,
+                "height": 30,
+                "column": 3
+            }
+        }
+    },
+    "file-write/01 Static write.json": {
+        "columns": [80, 280, 460, 680],
+        "nodes": {
+            "01c9f3bf4f46dfdf": {
+                "type": "comment",
+                "name": "01 Static write",
+                "width": 140,
+                "height": 30,
+                "column": 0
+            },
+            "08eae28966f3fcc5": {
+                "type": "inject",
+                "name": "1. Write sample",
+                "width": 160,
+                "height": 30,
+                "column": 0
+            },
+            "0593abcaba657295": {
+                "type": "file-write",
+                "name": "Write sample",
+                "width": 140,
+                "height": 30,
+                "column": 1
+            },
+            "52690e61647c4173": {
+                "type": "file-read",
+                "name": "Read sample file",
+                "width": 180,
+                "height": 30,
+                "column": 2
+            },
+            "9b0879ed076e8f20": {
+                "type": "debug",
+                "name": "msg.file",
+                "width": 120,
+                "height": 30,
+                "column": 3
+            }
+        }
+    },
+    "file-write/02 Append.json": {
+        "columns": [80, 280, 480, 700],
+        "nodes": {
+            "54344fad337eeb06": {
+                "type": "comment",
+                "name": "02 Append",
+                "width": 120,
+                "height": 30,
+                "column": 0
+            },
+            "b770c8d2c6c88455": {
+                "type": "inject",
+                "name": "1. Append a line",
+                "width": 160,
+                "height": 30,
+                "column": 0
+            },
+            "6631964d9fe1e1ee": {
+                "type": "file-write",
+                "name": "Append sample",
+                "width": 160,
+                "height": 30,
+                "column": 1
+            },
+            "b61173225f06a26d": {
+                "type": "file-read",
+                "name": "Read sample file",
+                "width": 180,
+                "height": 30,
+                "column": 2
+            },
+            "e5763427dd8ae43d": {
+                "type": "debug",
+                "name": "msg.file",
+                "width": 120,
+                "height": 30,
+                "column": 3
+            }
+        }
+    },
+    "file-write/03 Dynamic actions.json": {
+        "columns": [80, 260, 560, 780],
+        "nodes": {
+            "eaa99b8b3ddd0577": {
+                "type": "comment",
+                "name": "03 Dynamic actions",
+                "width": 180,
+                "height": 30,
+                "column": 0
+            },
+            "94a9899f746c6805": {
+                "type": "file-write",
+                "name": "Action and data from msg.file",
+                "width": 260,
+                "height": 30,
+                "column": 1
+            },
+            "b433ed38c0972a67": {
+                "type": "file-read",
+                "name": "Read sample file",
+                "width": 180,
+                "height": 30,
+                "column": 2
+            },
+            "37c0bcc9b0b330d2": {
+                "type": "debug",
+                "name": "msg.file",
+                "width": 120,
+                "height": 30,
+                "column": 3
+            },
+            "b11329a92b377c72": {
+                "type": "inject",
+                "name": "1. write",
+                "width": 100,
+                "height": 30,
+                "column": 0
+            },
+            "18a0f8e8694d2437": {
+                "type": "inject",
+                "name": "2. append",
+                "width": 120,
+                "height": 30,
+                "column": 0
+            }
+        }
+    },
+    "file-write/04 Message target.json": {
+        "columns": [80, 280, 460, 680],
+        "nodes": {
+            "f5aaa60aefa53427": {
+                "type": "comment",
+                "name": "04 Message target",
+                "width": 180,
+                "height": 30,
+                "column": 0
+            },
+            "17a4c6b4f2214529": {
+                "type": "inject",
+                "name": "1. Write sample",
+                "width": 160,
+                "height": 30,
+                "column": 0
+            },
+            "c322c76b325b4c46": {
+                "type": "file-write",
+                "name": "Write sample",
+                "width": 140,
+                "height": 30,
+                "column": 1
+            },
+            "49d745d0d6766de3": {
+                "type": "file-read",
+                "name": "Read sample file",
+                "width": 180,
+                "height": 30,
+                "column": 2
+            },
+            "23cb760884850199": {
+                "type": "debug",
+                "name": "msg.file",
+                "width": 120,
+                "height": 30,
+                "column": 3
+            }
+        }
+    },
+    "file-write/05 JSONata and flow context.json": {
+        "columns": [80, 320, 540, 760, 980],
+        "nodes": {
+            "cdfee4b095b007a2": {
+                "type": "comment",
+                "name": "05 JSONata and flow context",
+                "width": 240,
+                "height": 30,
+                "column": 0
+            },
+            "f1cf392685db1de4": {
+                "type": "inject",
+                "name": "1. Write structured data",
+                "width": 200,
+                "height": 30,
+                "column": 0
+            },
+            "0c25a4d26efcc617": {
+                "type": "file-write",
+                "name": "Create sample file",
+                "width": 180,
+                "height": 30,
+                "column": 1
+            },
+            "ec841f9458792efa": {
+                "type": "file-read",
+                "name": "Read sample file",
+                "width": 180,
+                "height": 30,
+                "column": 2
+            },
+            "9c0454d9f5cadf69": {
+                "type": "change",
+                "name": "Read flow.lastFile",
+                "width": 180,
+                "height": 30,
+                "column": 3
+            },
+            "abc97d0ae70d9f0e": {
+                "type": "debug",
+                "name": "msg.result",
+                "width": 140,
+                "height": 30,
+                "column": 4
+            }
+        }
+    }
+}

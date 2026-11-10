@@ -19,6 +19,18 @@ A typed field set to a type the editor does not offer fails before anything is t
 (`INVALID_CONFIGURATION` for path and data fields). Paths are normalized with the host's rules; dot
 segments are resolved and spaces are kept.
 
+### Optional results and migration
+
+The **Output** fieldset selects a `msg`, `flow` or `global` destination. Enter `file`, not
+`msg.file`, for a message property. Blank, whitespace-only or absent targets disable result writes,
+not filesystem operations or message forwarding. New-node suggestions are not runtime fallbacks.
+Only an existing object at the selected destination is merged; unrelated fields stay unchanged.
+
+For existing flows, explicitly select `file` to retain the previous metadata location. file-write
+stores this result destination as `output/outputType`; its existing `target/targetType` still selects
+the filesystem path. file-read and file-transfer use `target/targetType` for results. Delete now
+reports `success` inside the selected result, not a separate boolean in `msg.payload`.
+
 ### file-read
 
 Reads a file, checks whether it exists, or returns its stats, in any combination. A read returns a
@@ -27,7 +39,7 @@ Buffer and is limited by **Max file size**.
 **Input:** any message triggers the node. With **Load configuration from msg.file**, the request is
 `msg.file = { action, path }`; `action` is `read`, `exists`, `stat`, or an array of them.
 
-**Output:** **Target** (default `msg.file`) receives the file metadata (`filetype: 'file'`, `path`,
+**Output:** the optional **Target** (new-node suggestion `msg.file`) receives the file metadata (`filetype: 'file'`, `path`,
 `dir`, `base`, `name`, `ext`) plus `data`, `exists` or `stats`, merged into its current value.
 
 | Option                           | Default       | Description                                         |
@@ -50,7 +62,8 @@ booleans are rejected (`ERR_INVALID_ARG_TYPE`).
 `msg.file = { action, path, data, createDir }`; `action` is `write` or `append`, and an omitted
 `createDir` means off.
 
-**Output:** the file metadata is merged into `msg.file`; `msg.payload` is unchanged.
+**Output:** the optional result **Target** receives `action`, `success: true` and file metadata.
+There is no implicit write to `msg.file` or `msg.payload`.
 
 | Option                           | Default         | Description                                                            |
 | -------------------------------- | --------------- | ---------------------------------------------------------------------- |
@@ -67,14 +80,14 @@ Error codes: `TARGET_PATH_MISSING`, `ACTION_MISSING`, `DATA_MISSING`, `INVALID_A
 
 Copies, moves (renames) or deletes one file. The destination includes the file name. A move across
 devices falls back to copy and delete. When source and destination are the same path, the message
-passes through unchanged.
+is forwarded with any configured operation result; no file is copied or moved.
 
 **Input:** any message triggers the node. With **Load configuration from msg.file**, the request is
 `msg.file = { action, source, destination, createDir }`; `action` is `copy`, `move` or `delete`.
 
-**Output:** `msg.file` receives `filetype`, `action`, `source`, `destination` (`null` for a delete)
-and the metadata of the destination (of the source for a delete). A delete also sets
-`msg.payload = true`.
+**Output:** the optional **Target** receives `filetype`, `action`, `success: true`, `source`,
+`destination` (`null` for a delete) and the metadata of the destination (of the source for a delete).
+No other message property is written.
 
 | Option                           | Default       | Description                                           |
 | -------------------------------- | ------------- | ----------------------------------------------------- |
@@ -92,11 +105,11 @@ missing file, also for a delete). A cross-device move stopped by a redeploy fail
 
 Also applies with Load configuration from msg.file; msg cannot change it.
 
-| Option                      | Default           | Description                                                                                                                                                                                                                    |
-| --------------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Base directory              | empty             | Relative paths resolve against it, and every path must stay inside it, also after symlinks are resolved (`PATH_OUTSIDE_BASE`; `BASE_DIR_INVALID` when it is missing). A symlink as write, copy or move destination is refused. |
-| Max file size (MiB)         | `100` (file-read) | A larger file fails with `FILE_TOO_LARGE` before it is read, also when it grows while it is read. `0` means no limit.                                                                                                          |
-| Allow Windows network paths | off               | Windows only: UNC paths (`\\server\share`) fail with `UNC_PATH_NOT_ALLOWED` unless enabled. Device paths (`\\?\`, `\\.\`, `NUL`, `COM1`, …) always fail.                                                                       |
+| Option                      | Default          | Description                                                                                                                                                                                                                    |
+| --------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Base directory              | empty            | Relative paths resolve against it, and every path must stay inside it, also after symlinks are resolved (`PATH_OUTSIDE_BASE`; `BASE_DIR_INVALID` when it is missing). A symlink as write, copy or move destination is refused. |
+| Max file size (MiB)         | `16` (file-read) | A larger file fails with `FILE_TOO_LARGE` before it is read, also when it grows while it is read. `0` means no limit.                                                                                                          |
+| Allow Windows network paths | off              | Windows only: UNC paths (`\\server\share`) fail with `UNC_PATH_NOT_ALLOWED` unless enabled. Device paths (`\\?\`, `\\.\`, `NUL`, `COM1`, …) always fail.                                                                       |
 
 ## Security
 
@@ -117,7 +130,7 @@ Also applies with Load configuration from msg.file; msg cannot change it.
 
 ### Upgrade notes
 
-- file-read limits reads to Max file size (default 100 MiB); set `0` for no limit.
+- file-read limits reads to Max file size (default 16 MiB; previously 100 MiB); set `0` for no limit.
 - FIFOs, sockets and devices from msg, context or JSONata paths are refused; type such paths as a
   string or `env`.
 - file-read reads asynchronously: a small file can now be sent before a large one that arrived

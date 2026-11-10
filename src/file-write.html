@@ -49,6 +49,14 @@
                 },
             },
             dataType: { value: 'msg' },
+            output: {
+                value: 'file',
+                validate: function (v) {
+                    if (!v || v.trim() === '') return true;
+                    return RED.validators.typedInput('outputType').call(this, v);
+                },
+            },
+            outputType: { value: 'msg' },
             createDir: { value: true },
             baseDir: { value: '' },
             allowUnc: { value: false },
@@ -63,6 +71,18 @@
             );
         },
         oneditprepare: function () {
+            const defaults = this._def && this._def.defaults;
+            for (const [key, spec] of Object.entries(defaults || {})) {
+                if (this[key] !== undefined && this[key] !== null && this[key] !== '') continue;
+                const input = $('#node-input-' + key);
+                if (typeof spec.value === 'number') input.val(spec.value);
+                if (typeof spec.value === 'boolean') input.prop('checked', spec.value);
+            }
+            $('#node-input-output').typedInput({
+                default: 'msg',
+                types: ['msg', 'flow', 'global'],
+                typeField: $('#node-input-outputType'),
+            });
             $('#node-input-target').typedInput({
                 default: 'str',
                 types: ['msg', 'flow', 'global', 'str', 'jsonata', 'env'],
@@ -194,29 +214,47 @@
             </div>
         </fieldset>
 
-        <div class="form-row">
-            <a href="#" id="node-advanced-toggle">
-                <i class="fa fa-caret-right"></i>
-                Advanced
-            </a>
-        </div>
-        <div id="node-advanced" style="display: none">
+        <fieldset class="node-red-fieldset">
+            <legend>Output</legend>
             <div class="form-row">
-                <label for="node-input-baseDir">
-                    <i class="fa fa-lock"></i>
-                    Base directory
+                <label for="node-input-output">
+                    <i class="fa fa-arrow-right"></i>
+                    Target
                 </label>
-                <input type="text" id="node-input-baseDir" placeholder="Empty: no restriction" />
+                <input type="text" id="node-input-output" placeholder="Empty: no result output" />
+                <input type="hidden" id="node-input-outputType" />
             </div>
+        </fieldset>
 
-            <div class="form-row flex-checkbox-row">
-                <input type="checkbox" id="node-input-allowUnc" />
-                <label for="node-input-allowUnc">
-                    <i class="fa fa-globe"></i>
-                    Allow Windows network paths
-                </label>
+        <fieldset class="node-red-fieldset">
+            <legend>
+                <a href="#" id="node-advanced-toggle">
+                    <i class="fa fa-caret-right"></i>
+                    Advanced
+                </a>
+            </legend>
+            <div id="node-advanced" style="display: none">
+                <div class="form-row">
+                    <label for="node-input-baseDir">
+                        <i class="fa fa-lock"></i>
+                        Base directory
+                    </label>
+                    <input
+                        type="text"
+                        id="node-input-baseDir"
+                        placeholder="Empty: no restriction"
+                    />
+                </div>
+
+                <div class="form-row flex-checkbox-row">
+                    <input type="checkbox" id="node-input-allowUnc" />
+                    <label for="node-input-allowUnc">
+                        <i class="fa fa-globe"></i>
+                        Allow Windows network paths
+                    </label>
+                </div>
             </div>
-        </div>
+        </fieldset>
     </div>
 </script>
 
@@ -228,7 +266,7 @@ A node to write or append data to a file on the file system.
 ### Properties
 
 - **Load from msg.file** _boolean_ \
-  If enabled, the node will ignore the UI properties and expect `msg.file.action`, `msg.file.path`, and `msg.file.data` to be provided dynamically.
+  If enabled, the node ignores the static File Options and expects `msg.file.action`, `msg.file.path`, and `msg.file.data` dynamically. The configured output **Target** is still used.
 
 - **Action** _radio buttons_ \
   Select whether to write (overwrite) the file or append data to the end of it.
@@ -241,6 +279,9 @@ A node to write or append data to a file on the file system.
 
 - **Create parent folders** _boolean_ \
   If enabled, missing parent folders of the destination are created.
+
+- **Target** _msg | flow | global_ \
+  Optional property for the whole operation result. Empty or unconfigured means no result is written; the incoming message is forwarded without adding metadata. This is separate from **Destination Path** (whose saved key remains `target`).
 
 ---
 
@@ -261,7 +302,7 @@ A node to write or append data to a file on the file system.
 ### Outputs
 
 - **msg.file** _object_ \
-  The object containing the event details.
+  The operation result when **Target** is `file`. Custom targets receive the same object; there is no additional write to `msg.file`. The result includes `action` and `success: true` alongside the path metadata below.
 
   - **msg.file.filetype** _string_ \
     The type of item that triggered the event (`file`).

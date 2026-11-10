@@ -21,7 +21,14 @@ describe('file-read node', function () {
             [fileReadNode, catchNode],
             [
                 { id: 'f1', type: 'tab' },
-                { id: 'n1', z: 'f1', type: 'file-read', wires: [['out']], ...config },
+                {
+                    id: 'n1',
+                    z: 'f1',
+                    type: 'file-read',
+                    target: 'file',
+                    wires: [['out']],
+                    ...config,
+                },
                 { id: 'out', z: 'f1', type: 'helper' },
                 ...extraNodes.map((node) => ({ z: 'f1', ...node })),
             ],
@@ -161,13 +168,14 @@ describe('file-read node', function () {
         assert.equal(result.msg.file.data.toString(), 'alpha');
     });
 
-    it('legacy: a string msg.file target is spread into indexed characters', async function () {
+    it('replaces a string target with metadata rather than spreading indexed characters', async function () {
         await load({ actionExists: true, source: work('a.txt') });
 
         const result = await trigger(helper, 'n1', 'out', { file: 'ab' });
 
-        assert.equal(result.msg.file[0], 'a');
-        assert.equal(result.msg.file[1], 'b');
+        assert.equal(Object.hasOwn(result.msg.file, '0'), false);
+        assert.equal(Object.hasOwn(result.msg.file, '1'), false);
+        assert.equal(result.msg.file.path, work('a.txt'));
         assert.equal(result.msg.file.exists, true);
     });
 

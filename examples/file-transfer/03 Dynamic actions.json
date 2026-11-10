@@ -4,7 +4,7 @@
         "type": "comment",
         "name": "03 Dynamic actions",
         "info": "Creates its own source. Copy keeps the source; move removes it. The dynamic delete only removes the example copy. Destinations may be replaced.\n\nDeploy, then click the numbered Inject buttons in order. Results appear in Debug. Nothing is written until you click. Paths are relative to Node-RED's working directory; no repository checkout or environment variables are needed. Only use the example folder for disposable data. Writes replace their sample files. Cleanup: remove ./node-red-examples/file/transfer-3 when finished.",
-        "x": 220,
+        "x": 170,
         "y": 40,
         "wires": []
     },
@@ -19,12 +19,8 @@
         "onceDelay": 0.1,
         "topic": "",
         "x": 160,
-        "y": 120,
-        "wires": [
-            [
-                "034c1d7835256570"
-            ]
-        ]
+        "y": 80,
+        "wires": [["034c1d7835256570"]]
     },
     {
         "id": "034c1d7835256570",
@@ -37,13 +33,11 @@
         "data": "Hello from Node-RED!\n",
         "dataType": "str",
         "createDir": true,
-        "x": 440,
-        "y": 120,
-        "wires": [
-            [
-                "baeb6b955090ce0a"
-            ]
-        ]
+        "x": 370,
+        "y": 80,
+        "wires": [["baeb6b955090ce0a"]],
+        "output": "file",
+        "outputType": "msg"
     },
     {
         "id": "baeb6b955090ce0a",
@@ -55,8 +49,8 @@
         "tostatus": false,
         "complete": "file",
         "targetType": "msg",
-        "x": 1000,
-        "y": 120,
+        "x": 580,
+        "y": 80,
         "wires": []
     },
     {
@@ -70,13 +64,11 @@
         "destination": "",
         "destinationType": "str",
         "createDir": true,
-        "x": 740,
-        "y": 220,
-        "wires": [
-            [
-                "9d23a35dbacc7dcd"
-            ]
-        ]
+        "x": 380,
+        "y": 180,
+        "wires": [["9d23a35dbacc7dcd"]],
+        "target": "file",
+        "targetType": "msg"
     },
     {
         "id": "9d23a35dbacc7dcd",
@@ -88,8 +80,8 @@
         "tostatus": false,
         "complete": "file",
         "targetType": "msg",
-        "x": 1000,
-        "y": 220,
+        "x": 580,
+        "y": 180,
         "wires": []
     },
     {
@@ -108,13 +100,9 @@
         "once": false,
         "onceDelay": 0.1,
         "topic": "",
-        "x": 160,
-        "y": 220,
-        "wires": [
-            [
-                "a9b69c9863188468"
-            ]
-        ]
+        "x": 130,
+        "y": 140,
+        "wires": [["a9b69c9863188468"]]
     },
     {
         "id": "c0c2eb64c105eff8",
@@ -132,13 +120,9 @@
         "once": false,
         "onceDelay": 0.1,
         "topic": "",
-        "x": 160,
-        "y": 300,
-        "wires": [
-            [
-                "a9b69c9863188468"
-            ]
-        ]
+        "x": 140,
+        "y": 180,
+        "wires": [["a9b69c9863188468"]]
     },
     {
         "id": "0ed32c8d65e68315",
@@ -156,12 +140,8 @@
         "once": false,
         "onceDelay": 0.1,
         "topic": "",
-        "x": 160,
-        "y": 380,
-        "wires": [
-            [
-                "a9b69c9863188468"
-            ]
-        ]
+        "x": 140,
+        "y": 220,
+        "wires": [["a9b69c9863188468"]]
     }
 ]

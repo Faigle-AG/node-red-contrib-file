@@ -33,7 +33,13 @@ function flow(type, config) {
     ];
 }
 
-const DYNAMIC = { dynamic: true, target: 'file', targetType: 'msg' };
+const DYNAMIC = {
+    dynamic: true,
+    target: 'file',
+    targetType: 'msg',
+    output: 'file',
+    outputType: 'msg',
+};
 
 // Runs `fn` while process.platform reports `platform` (for the Windows-only path checks).
 async function onPlatform(platform, fn) {
@@ -533,11 +539,11 @@ describe('security (file nodes)', function () {
             assert.equal(result.msg, undefined);
         });
 
-        it('SEC-FILE-02 [fixed] Max file size defaults to 100 MiB, 0 means no limit, and msg cannot change it', async function () {
+        it('SEC-FILE-02 [fixed] Max file size defaults to 16 MiB, 0 means no limit, and msg cannot change it', async function () {
             const big = put('big.bin', '');
             fs.truncateSync(big, 1024 * 1024 + 1);
             await helper.load(fileReadNode, flow('file-read', DYNAMIC));
-            assert.equal(helper.getNode('n1').maxFileSize, 100 * 1024 * 1024);
+            assert.equal(helper.getNode('n1').maxFileSize, 16 * 1024 * 1024);
             await helper.unload();
             await helper.load(fileReadNode, flow('file-read', { ...DYNAMIC, maxFileSize: 0 }));
             const unlimited = await trigger(helper, 'n1', 'out', {

@@ -28,10 +28,12 @@ const EDITORS = {
     'file-write': {
         target: { types: VALUE, default: 'str', value: '', type: 'str' },
         data: { types: DATA, default: 'msg', value: 'file.data', type: 'msg' },
+        output: { types: TARGET, default: 'msg', value: 'file', type: 'msg' },
     },
     'file-transfer': {
         source: { types: VALUE, default: 'str', value: '', type: 'str' },
         destination: { types: VALUE, default: 'str', value: '', type: 'str' },
+        target: { types: TARGET, default: 'msg', value: 'file', type: 'msg' },
     },
 };
 
@@ -118,7 +120,13 @@ describe('typed inputs', function () {
 
         const wired = (node) => [
             { id: 'f1', type: 'tab' },
-            { ...node, id: 'n1', z: 'f1', wires: [['out']] },
+            {
+                ...(node.type === 'file-read' ? { target: 'file' } : {}),
+                ...node,
+                id: 'n1',
+                z: 'f1',
+                wires: [['out']],
+            },
             { id: 'out', type: 'helper', z: 'f1' },
         ];
 
@@ -314,7 +322,7 @@ describe('typed inputs', function () {
             }
 
             for (const type of ['str', 'foo']) {
-                it(`file-read target of type ${type} fails with the setter's message, before reading`, async function () {
+                it(`file-read target of type ${type} fails as invalid configuration before reading`, async function () {
                     await helper.load(
                         fileReadNode,
                         wired({
@@ -328,8 +336,11 @@ describe('typed inputs', function () {
                     );
                     sandbox.calls = [];
                     const result = await run(helper.getNode('n1'), {});
-                    assert.equal(result.err.code, undefined);
-                    assert.equal(result.err.message, `Unsupported target property type: ${type}`);
+                    assert.equal(result.err.code, 'INVALID_CONFIGURATION');
+                    assert.match(
+                        result.err.message,
+                        /Target must be a msg, flow or global property/,
+                    );
                     assert.deepEqual(sandbox.calls, []);
                 });
             }

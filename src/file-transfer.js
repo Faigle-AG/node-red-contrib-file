@@ -3,6 +3,7 @@
 const TYPES = {
     source: ['msg', 'flow', 'global', 'str', 'jsonata', 'env'],
     destination: ['msg', 'flow', 'global', 'str', 'jsonata', 'env'],
+    target: ['msg', 'flow', 'global'],
 };
 
 module.exports = function (RED) {
@@ -10,6 +11,7 @@ module.exports = function (RED) {
     const path = require('path');
     const { extendNode } = require('@faigle/node-red-runtime-utils')(RED);
     const guard = require('./lib/path-guard');
+    const { targetValue, validateTarget, writeTarget } = require('./lib/output')(RED);
 
     function createError(message, code) {
         const err = new Error(message);
@@ -26,6 +28,8 @@ module.exports = function (RED) {
         this.sourceType = config.sourceType || 'str';
         this.destination = config.destination;
         this.destinationType = config.destinationType || 'str';
+        this.target = targetValue(config.target);
+        this.targetType = config.targetType || 'msg';
         this.createDir = config.createDir;
         // Editor-only safety settings; msg cannot change them.
         this.baseDir = guard.resolveBase(config.baseDir);
@@ -101,6 +105,8 @@ module.exports = function (RED) {
                 if (done) done();
             };
             try {
+                if (closing) return finishClosed();
+                validateTarget(node.target, node.targetType);
                 // Dynamic mode ignores the static paths, and a delete never uses the destination, so
                 // those types are not checked.
                 if (!node.dynamic) {
@@ -151,7 +157,7 @@ module.exports = function (RED) {
                     if (!destPath) return;
 
                     if (srcPath === destPath) {
-                        finishAction('Source and Destination are identical');
+                        await finishAction('Source and Destination are identical');
                         return;
                     }
 
@@ -182,6 +188,7 @@ module.exports = function (RED) {
                 var file = {
                     filetype: 'file',
                     action: currentAction,
+                    success: true,
                     source: srcPath,
                     destination: destPath,
                     path: destPath || srcPath,
@@ -196,8 +203,7 @@ module.exports = function (RED) {
                         copy(srcPath, destPath, (err) => {
                             if (err) return handleError(err);
 
-                            msg.file = { ...msg.file, ...file };
-                            finishAction(`Copied ${file.base}`);
+                            finishAction(`Copied ${file.base}`).catch(handleError);
                         });
                         break;
 
@@ -220,15 +226,13 @@ module.exports = function (RED) {
                                     fs.unlink(srcPath, (unlinkErr) => {
                                         if (unlinkErr) return handleError(unlinkErr);
 
-                                        msg.file = { ...msg.file, ...file };
-                                        finishAction(`Moved ${file.base}`);
+                                        finishAction(`Moved ${file.base}`).catch(handleError);
                                     });
                                 });
                             } else if (err) {
                                 return handleError(err);
                             } else {
-                                msg.file = { ...msg.file, ...file };
-                                finishAction(`Moved ${file.base}`);
+                                finishAction(`Moved ${file.base}`).catch(handleError);
                             }
                         });
                         break;
@@ -239,9 +243,7 @@ module.exports = function (RED) {
                         fs.unlink(srcPath, (err) => {
                             if (err) return handleError(err);
 
-                            msg.file = { ...msg.file, ...file };
-                            msg.payload = true;
-                            finishAction(`Deleted ${file.base}`);
+                            finishAction(`Deleted ${file.base}`).catch(handleError);
                         });
                         break;
                 }
@@ -320,7 +322,14 @@ module.exports = function (RED) {
                 }
 
                 // The operation callbacks may run after close.
-                function finishAction(statusText) {
+                async function finishAction(statusText) {
+                    if (closing) return finishClosed();
+                    if (file) {
+                        await writeTarget(node, node.target, node.targetType, msg, file, {
+                            merge: true,
+                            isClosing: () => closing,
+                        });
+                    }
                     if (closing) return finishClosed();
                     node.status.succeeded(statusText);
                     send(msg);

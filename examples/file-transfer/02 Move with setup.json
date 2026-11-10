@@ -4,7 +4,7 @@
         "type": "comment",
         "name": "02 Move with setup",
         "info": "Creates its own source. Copy keeps the source; move removes it. The dynamic delete only removes the example copy. Destinations may be replaced.\n\nDeploy, then click the numbered Inject buttons in order. Results appear in Debug. Nothing is written until you click. Paths are relative to Node-RED's working directory; no repository checkout or environment variables are needed. Only use the example folder for disposable data. Writes replace their sample files. Cleanup: remove ./node-red-examples/file/transfer-2 when finished.",
-        "x": 220,
+        "x": 170,
         "y": 40,
         "wires": []
     },
@@ -19,13 +19,11 @@
         "destination": "./node-red-examples/file/transfer-2/archive/moved.txt",
         "destinationType": "str",
         "createDir": true,
-        "x": 740,
-        "y": 120,
-        "wires": [
-            [
-                "81f2831e57f2fc72"
-            ]
-        ]
+        "x": 610,
+        "y": 80,
+        "wires": [["81f2831e57f2fc72"]],
+        "target": "file",
+        "targetType": "msg"
     },
     {
         "id": "2d1abf8513d8ac17",
@@ -37,13 +35,9 @@
         "once": false,
         "onceDelay": 0.1,
         "topic": "",
-        "x": 160,
-        "y": 120,
-        "wires": [
-            [
-                "1ec77c207e4a1e63"
-            ]
-        ]
+        "x": 170,
+        "y": 80,
+        "wires": [["1ec77c207e4a1e63"]]
     },
     {
         "id": "1ec77c207e4a1e63",
@@ -56,13 +50,11 @@
         "data": "Hello from Node-RED!\n",
         "dataType": "str",
         "createDir": true,
-        "x": 440,
-        "y": 120,
-        "wires": [
-            [
-                "fc75fe0a1e71aacf"
-            ]
-        ]
+        "x": 390,
+        "y": 80,
+        "wires": [["fc75fe0a1e71aacf"]],
+        "output": "file",
+        "outputType": "msg"
     },
     {
         "id": "81f2831e57f2fc72",
@@ -74,8 +66,8 @@
         "tostatus": false,
         "complete": "file",
         "targetType": "msg",
-        "x": 1000,
-        "y": 120,
+        "x": 800,
+        "y": 80,
         "wires": []
     }
 ]

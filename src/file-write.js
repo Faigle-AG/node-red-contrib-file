@@ -3,6 +3,7 @@
 const TYPES = {
     target: ['msg', 'flow', 'global', 'str', 'jsonata', 'env'],
     data: ['msg', 'flow', 'global', 'str', 'json', 'bin', 'jsonata', 'env'],
+    output: ['msg', 'flow', 'global'],
 };
 
 module.exports = function (RED) {
@@ -10,6 +11,7 @@ module.exports = function (RED) {
     const path = require('path');
     const { extendNode } = require('@faigle/node-red-runtime-utils')(RED);
     const guard = require('./lib/path-guard');
+    const { targetValue, validateTarget, writeTarget } = require('./lib/output')(RED);
 
     function createError(message, code) {
         const err = new Error(message);
@@ -26,6 +28,8 @@ module.exports = function (RED) {
         this.targetType = config.targetType || 'str';
         this.data = config.data || 'file.data';
         this.dataType = config.dataType || 'msg';
+        this.output = targetValue(config.output);
+        this.outputType = config.outputType || 'msg';
         this.createDir = config.createDir;
         // Editor-only safety settings; msg cannot change them.
         this.baseDir = guard.resolveBase(config.baseDir);
@@ -88,6 +92,8 @@ module.exports = function (RED) {
                 if (done) done();
             };
             try {
+                if (closing) return finishClosed();
+                validateTarget(node.output, node.outputType);
                 // Dynamic mode ignores the static target and data, so their types are not checked
                 // there.
                 if (!node.dynamic) {
@@ -170,6 +176,8 @@ module.exports = function (RED) {
 
                 var file = {
                     filetype: 'file',
+                    action: currentAction,
+                    success: true,
                     path: targetPath,
                     dir: parsed.dir,
                     name: parsed.name,
@@ -181,22 +189,25 @@ module.exports = function (RED) {
                     case 'append':
                         fs.appendFile(targetPath, dataBuffer, { flag: flags }, (err) => {
                             if (err) return handleError(err);
-                            msg.file = { ...msg.file, ...file };
-                            finishAction(`Appended ${file.base}`);
+                            finishAction(`Appended ${file.base}`).catch(handleError);
                         });
                         break;
 
                     case 'write':
                         fs.writeFile(targetPath, dataBuffer, { flag: flags }, (err) => {
                             if (err) return handleError(err);
-                            msg.file = { ...msg.file, ...file };
-                            finishAction(`Wrote ${file.base}`);
+                            finishAction(`Wrote ${file.base}`).catch(handleError);
                         });
                         break;
                 }
 
                 // The write callbacks may run after close.
-                function finishAction(statusText) {
+                async function finishAction(statusText) {
+                    if (closing) return finishClosed();
+                    await writeTarget(node, node.output, node.outputType, msg, file, {
+                        merge: true,
+                        isClosing: () => closing,
+                    });
                     if (closing) return finishClosed();
                     node.status.succeeded(statusText);
                     send(msg);

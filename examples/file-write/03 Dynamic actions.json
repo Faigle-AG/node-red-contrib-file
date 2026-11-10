@@ -4,7 +4,7 @@
         "type": "comment",
         "name": "03 Dynamic actions",
         "info": "Writes data, then reads it back. Expand msg.file.data in Debug to see the text. Appending adds a line on each click. In dynamic mode createDir belongs in msg.file, not in the hidden static options.\n\nDeploy, then click the numbered Inject buttons in order. Results appear in Debug. Nothing is written until you click. Paths are relative to Node-RED's working directory; no repository checkout or environment variables are needed. Only use the example folder for disposable data. Writes replace their sample files. Cleanup: remove ./node-red-examples/file/write-3 when finished.",
-        "x": 220,
+        "x": 170,
         "y": 40,
         "wires": []
     },
@@ -19,13 +19,11 @@
         "data": "Hello from Node-RED!\n",
         "dataType": "str",
         "createDir": true,
-        "x": 440,
-        "y": 120,
-        "wires": [
-            [
-                "b433ed38c0972a67"
-            ]
-        ]
+        "x": 390,
+        "y": 100,
+        "wires": [["b433ed38c0972a67"]],
+        "output": "file",
+        "outputType": "msg"
     },
     {
         "id": "b433ed38c0972a67",
@@ -39,13 +37,10 @@
         "actionRead": true,
         "actionExists": true,
         "actionStat": true,
-        "x": 740,
-        "y": 120,
-        "wires": [
-            [
-                "37c0bcc9b0b330d2"
-            ]
-        ]
+        "x": 650,
+        "y": 100,
+        "wires": [["37c0bcc9b0b330d2"]],
+        "maxFileSize": 16
     },
     {
         "id": "37c0bcc9b0b330d2",
@@ -57,8 +52,8 @@
         "tostatus": false,
         "complete": "file",
         "targetType": "msg",
-        "x": 1000,
-        "y": 120,
+        "x": 840,
+        "y": 100,
         "wires": []
     },
     {
@@ -77,13 +72,9 @@
         "once": false,
         "onceDelay": 0.1,
         "topic": "",
-        "x": 160,
-        "y": 120,
-        "wires": [
-            [
-                "94a9899f746c6805"
-            ]
-        ]
+        "x": 130,
+        "y": 80,
+        "wires": [["94a9899f746c6805"]]
     },
     {
         "id": "18a0f8e8694d2437",
@@ -101,12 +92,8 @@
         "once": false,
         "onceDelay": 0.1,
         "topic": "",
-        "x": 160,
-        "y": 220,
-        "wires": [
-            [
-                "94a9899f746c6805"
-            ]
-        ]
+        "x": 140,
+        "y": 120,
+        "wires": [["94a9899f746c6805"]]
     }
 ]

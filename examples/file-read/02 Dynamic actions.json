@@ -4,7 +4,7 @@
         "type": "comment",
         "name": "02 Dynamic actions",
         "info": "Creates its own sample, then reads it. Static mode uses the selected typed fields; dynamic mode reads msg.file. The file data is a Buffer.\n\nDeploy, then click the numbered Inject buttons in order. Results appear in Debug. Nothing is written until you click. Paths are relative to Node-RED's working directory; no repository checkout or environment variables are needed. Only use the example folder for disposable data. Writes replace their sample files. Cleanup: remove ./node-red-examples/file/read-2 when finished.",
-        "x": 220,
+        "x": 170,
         "y": 40,
         "wires": []
     },
@@ -19,12 +19,8 @@
         "onceDelay": 0.1,
         "topic": "",
         "x": 160,
-        "y": 120,
-        "wires": [
-            [
-                "f56076b785df57a1"
-            ]
-        ]
+        "y": 80,
+        "wires": [["f56076b785df57a1"]]
     },
     {
         "id": "f56076b785df57a1",
@@ -37,13 +33,11 @@
         "data": "Hello from Node-RED!\n",
         "dataType": "str",
         "createDir": true,
-        "x": 440,
-        "y": 120,
-        "wires": [
-            [
-                "fda454a3bb3fff0a"
-            ]
-        ]
+        "x": 410,
+        "y": 80,
+        "wires": [["fda454a3bb3fff0a"]],
+        "output": "file",
+        "outputType": "msg"
     },
     {
         "id": "fda454a3bb3fff0a",
@@ -55,8 +49,8 @@
         "tostatus": false,
         "complete": "file",
         "targetType": "msg",
-        "x": 1000,
-        "y": 120,
+        "x": 640,
+        "y": 80,
         "wires": []
     },
     {
@@ -71,13 +65,10 @@
         "actionRead": true,
         "actionExists": true,
         "actionStat": true,
-        "x": 740,
-        "y": 220,
-        "wires": [
-            [
-                "82c0f83b6323b812"
-            ]
-        ]
+        "x": 420,
+        "y": 180,
+        "wires": [["82c0f83b6323b812"]],
+        "maxFileSize": 16
     },
     {
         "id": "82c0f83b6323b812",
@@ -89,8 +80,8 @@
         "tostatus": false,
         "complete": "file",
         "targetType": "msg",
-        "x": 1000,
-        "y": 220,
+        "x": 640,
+        "y": 180,
         "wires": []
     },
     {
@@ -110,12 +101,8 @@
         "onceDelay": 0.1,
         "topic": "",
         "x": 160,
-        "y": 220,
-        "wires": [
-            [
-                "2f1842b5afce4650"
-            ]
-        ]
+        "y": 140,
+        "wires": [["2f1842b5afce4650"]]
     },
     {
         "id": "7ee5d036d137bec4",
@@ -133,13 +120,9 @@
         "once": false,
         "onceDelay": 0.1,
         "topic": "",
-        "x": 160,
-        "y": 300,
-        "wires": [
-            [
-                "2f1842b5afce4650"
-            ]
-        ]
+        "x": 140,
+        "y": 180,
+        "wires": [["2f1842b5afce4650"]]
     },
     {
         "id": "af4c5ecfb3dd4baf",
@@ -157,12 +140,8 @@
         "once": false,
         "onceDelay": 0.1,
         "topic": "",
-        "x": 160,
-        "y": 380,
-        "wires": [
-            [
-                "2f1842b5afce4650"
-            ]
-        ]
+        "x": 170,
+        "y": 220,
+        "wires": [["2f1842b5afce4650"]]
     }
 ]

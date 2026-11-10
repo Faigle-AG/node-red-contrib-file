@@ -17,7 +17,7 @@ describe('file-transfer node', function () {
     // Loads file-transfer (n1) wired to a helper output node (out).
     function load(config) {
         return helper.load(fileTransferNode, [
-            { id: 'n1', type: 'file-transfer', wires: [['out']], ...config },
+            { id: 'n1', type: 'file-transfer', target: 'file', wires: [['out']], ...config },
             { id: 'out', type: 'helper' },
         ]);
     }
@@ -46,6 +46,7 @@ describe('file-transfer node', function () {
         assert.deepEqual(result.msg.file, {
             filetype: 'file',
             action: 'copy',
+            success: true,
             source: work('a.txt'),
             destination,
             path: destination,
@@ -75,13 +76,14 @@ describe('file-transfer node', function () {
         assert.equal(lastStatusText(result), 'Moved moved.txt');
     });
 
-    it('legacy: delete removes the file and sets msg.payload to true', async function () {
+    it('delete reports success inside the selected result and preserves msg.payload', async function () {
         await load({ action: 'delete', source: work('a.txt') });
 
         const result = await trigger(helper, 'n1', 'out', { payload: 'before' });
 
         assert.equal(fs.existsSync(work('a.txt')), false);
-        assert.equal(result.msg.payload, true);
+        assert.equal(result.msg.payload, 'before');
+        assert.equal(result.msg.file.success, true);
         assert.equal(result.msg.file.action, 'delete');
         assert.equal(result.msg.file.source, work('a.txt'));
         assert.equal(result.msg.file.path, work('a.txt'));
